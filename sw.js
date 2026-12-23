@@ -1,10 +1,10 @@
 /* GearUp service worker — makes repeat visits fast and low-data.
    Bump CACHE_V whenever you want every device to refresh cached media. */
-const CACHE_V = 'gearup-v1';
+const CACHE_V = 'gearup-v2';
 const CORE = [
   '/', '/index.html', '/portal.html', '/login.html', '/reset.html', '/reader.html',
   '/favicon.svg', '/favicon-32.png', '/apple-touch-icon.png',
-  '/fan_web.png', '/portal_banner.jpg', '/og-image.jpg',
+  '/assets/home.css', '/assets/fonts.css', '/assets/home.js', '/assets/stage.js', '/og-image.jpg',
   '/covers/design.jpg', '/covers/fea.jpg', '/covers/cfd.jpg',
   '/covers/biw.jpg', '/covers/plastics.jpg', '/covers/sjh.jpg'
 ];
@@ -54,7 +54,7 @@ self.addEventListener('fetch', e => {
   if (isMedia || isLib) { e.respondWith(cacheFirst(req)); return; }
 
   // Pages and same-origin scripts: network first so updates always arrive, cache as fallback (offline).
-  if (req.mode === 'navigate' || (url.origin === location.origin && url.pathname.endsWith('.js'))) {
+  if (req.mode === 'navigate' || (url.origin === location.origin && /\.(js|css)$/.test(url.pathname))) {
     e.respondWith(netFirst(req)); return;
   }
 });

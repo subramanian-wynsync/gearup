@@ -1,17 +1,15 @@
 import Stripe from 'stripe';
 import { createClient } from '@supabase/supabase-js';
-import { BOOKS, ALL, quote, currencyForCountry } from './_lib/pricing.mjs';
+import { BOOKS, ALL, CURRENCIES, quote, currencyForCountry } from './_lib/pricing.mjs';
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 // Public cover art shown on the Stripe checkout line items (canonical www domain).
 const IMG_BASE = 'https://www.gearup.study/covers';
 
 export default async function handler(req, res) {
-  // GET → which currency this visitor pays in (same geo rule as checkout), used by /pricing.js
-  if (req.method === 'GET') { res.setHeader('Cache-Control','private, no-store'); return res.status(200).json({ currency: currencyForCountry(req.headers['x-vercel-ip-country']), country: req.headers['x-vercel-ip-country'] || '' }); }
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
   try {
-    let { items } = req.body || {};
+    let { items, shown } = req.body || {};
     if (typeof items === 'string') { try { items = JSON.parse(items); } catch { items = [items]; } }
     if (!Array.isArray(items)) items = [];
 
@@ -21,8 +19,10 @@ export default async function handler(req, res) {
     ids = ids.filter(id => BOOKS[id]);
     if (!ids.length) return res.status(400).json({ error: 'Your cart is empty' });
 
-    // Currency follows the visitor's country (same rule as /api/pricing, so the price shown is the price charged).
-    const currency = currencyForCountry(req.headers['x-vercel-ip-country']);
+    // The visitor chooses USD or EUR on the page and is charged in that currency.
+    const country = req.headers['cf-ipcountry'] || req.headers['x-vercel-ip-country'];
+    const currency = CURRENCIES.includes(req.body?.currency) ? req.body.currency : currencyForCountry(country);
+    const picked = ids.length;
 
     // If the buyer is signed in, tie the purchase to their account.
     let user = null;
@@ -38,6 +38,9 @@ export default async function handler(req, res) {
       if (!ids.length) return res.status(400).json({ error: 'You already own these i-Books. Open them from My i-Books.' });
     }
     const q = quote(ids, currency);
+    // Never open a payment page with a different price from the one on screen.
+    if (Number.isInteger(shown) && ids.length === picked && shown !== q.total)
+      return res.status(409).json({ error: 'Our prices have changed since you opened this page. Refresh it to see the current price.' });
 
     const origin = req.headers.origin || (req.headers.host ? 'https://' + req.headers.host : '');
 

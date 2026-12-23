@@ -3,18 +3,19 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="assets/fonts.css">
 <style>
-body{margin:0;background:#080d18;color:#eaf1ff;font-family:Inter,Arial,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
-.card{background:#0c1424;border:1px solid rgba(130,175,255,.14);border-radius:20px;padding:34px;width:100%;max-width:400px;text-align:center}
-.logo{font-family:'Space Grotesk',Arial,sans-serif;font-weight:800;font-size:22px;margin-bottom:6px}.logo b{color:#C88A4B}
-h1{font-size:20px;margin:10px 0 6px}p{color:#93a6c6;font-size:14px}
-input{width:100%;box-sizing:border-box;background:#0b1524;border:1px solid rgba(130,175,255,.14);color:#eaf1ff;border-radius:10px;padding:12px 14px;font-size:14px;margin:8px 0}
-input:focus{outline:none;border-color:#C88A4B}
-.btn{width:100%;background:linear-gradient(135deg,#f0b063,#c07f34);border:none;color:#1c1206;font-weight:700;border-radius:10px;padding:13px;font-size:15px;cursor:pointer;margin-top:8px}
+body{margin:0;background:#0B1B2B;color:#E8EDF2;font-family:Geist,Arial,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.card{background:#12263A;border:1px solid #2A4560;border-radius:20px;padding:34px;width:100%;max-width:400px;text-align:center}
+.logo{font-family:'Archivo',Arial,sans-serif;font-weight:800;font-size:22px;margin-bottom:6px}.logo b{color:#FFB21E}
+h1{font-size:20px;margin:10px 0 6px}p{color:#A9B8C7;font-size:14px}
+input{width:100%;box-sizing:border-box;background:#0E2133;border:1px solid #2A4560;color:#E8EDF2;border-radius:10px;padding:12px 14px;font-size:14px;margin:8px 0}
+input:focus{outline:none;border-color:#FFB21E}
+.btn{width:100%;background:#FFB21E;border:none;color:#0B1B2B;font-weight:700;border-radius:10px;padding:13px;font-size:15px;cursor:pointer;margin-top:8px}
 .btn[disabled]{opacity:.5;cursor:default}
-.link{background:none;border:none;color:#93a6c6;font-size:13px;cursor:pointer;margin-top:16px;text-decoration:underline}
-.link:hover{color:#e0a668}
-#note{margin-top:14px;font-size:13px;color:#e0a668;min-height:18px;line-height:1.5}
+.link{background:none;border:none;color:#A9B8C7;font-size:13px;cursor:pointer;margin-top:16px;text-decoration:underline}
+.link:hover{color:#FFC34D}
+#note{margin-top:14px;font-size:13px;color:#FFC34D;min-height:18px;line-height:1.5}
 </style></head><body>
 <div class="card">
   <div class="logo">Gear<b>Up</b></div>
@@ -28,7 +29,7 @@ input:focus{outline:none;border-color:#C88A4B}
   <div id="note"></div>
   <button class="link" id="back" style="display:none">Back to log in</button>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/supabase.js"></script>
 <script src="config.js"></script><script src="auth.js"></script>
 <script>
 const gu=GearUpAuth(GEARUP_CONFIG.SUPABASE_URL,GEARUP_CONFIG.SUPABASE_ANON_KEY);
@@ -69,5 +70,5 @@ document.getElementById('go').onclick=async()=>{
   setTimeout(()=>location.href='login.html?reset=1',1400);
 };
 document.getElementById('password2').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('go').click(); });
-</script><script defer src="/_vercel/insights/script.js"></script>
+</script>
 </body></html>

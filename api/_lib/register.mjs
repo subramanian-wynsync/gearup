@@ -10,7 +10,7 @@ export const DEPARTMENTS = ['Mechanical','Automobile / Automotive','Production /
 
 function welcome(name){
   const books = ['biw','plastics','design','fea','cfd'].map(id =>
-    `<li style="margin:6px 0"><a href="${SITE}/reader.html?book=${id}" style="color:#e0a668;text-decoration:none">${NAMES[id]}</a></li>`).join('');
+    `<li style="margin:6px 0"><a href="${SITE}/reader.html?book=${id}" style="color:#FFC34D;text-decoration:none">${NAMES[id]}</a></li>`).join('');
   return H(`Welcome to GearUp, ${esc(name)} 🔧`) +
     `<p>Your free reader account is ready. You can read <b style="color:#fff">the first 2 chapters of every GearUp i-Book</b>, with the real figures, interview Q&amp;A and chapter quizzes:</p>
      <ul style="color:#dbe5f5;padding-left:20px">${books}</ul>` +

@@ -8,8 +8,8 @@ const SITE = 'https://gearup.study';
 const ALL = ['biw','plastics','design','fea','cfd'];
 const NAMES = { biw:'Body in White', plastics:'Automotive Plastics & Glazing', design:'Cracking the Automotive Design Interview', fea:'Cracking the FEA & Simulation Interview', cfd:'The Complete CFD Engineer' };
 
-function btn(label, href){ return `<div style="text-align:center;margin:24px 0 8px"><a href="${href}" style="display:inline-block;background:#e0a668;color:#1c1206;font-weight:700;font-size:15px;text-decoration:none;padding:13px 28px;border-radius:10px">${label}</a></div>`; }
-function wrap(inner, email){ return `<div style="background:#080d18;padding:32px 0;font-family:Arial,Helvetica,sans-serif"><div style="max-width:520px;margin:0 auto;background:#0c1424;border:1px solid #22304a;border-radius:18px;overflow:hidden"><div style="padding:26px 28px 4px"><div style="font-weight:800;font-size:22px;color:#eaf1ff">Gear<span style="color:#C88A4B">Up</span></div></div><div style="padding:4px 28px 6px;color:#c3d1e8;font-size:15px;line-height:1.65">${inner}</div><div style="padding:16px 28px 24px;border-top:1px solid #22304a;color:#6f83a6;font-size:12px">GearUp Press · gearup.study · reply anytime, it reaches me${email?` · <a href="${unsubUrl(email)}" style="color:#6f83a6">unsubscribe</a>`:''}</div></div></div>`; }
+function btn(label, href){ return `<div style="text-align:center;margin:24px 0 8px"><a href="${href}" style="display:inline-block;background:#FFC34D;color:#0B1B2B;font-weight:700;font-size:15px;text-decoration:none;padding:13px 28px;border-radius:10px">${label}</a></div>`; }
+function wrap(inner, email){ return `<div style="background:#0B1B2B;padding:32px 0;font-family:Arial,Helvetica,sans-serif"><div style="max-width:520px;margin:0 auto;background:#12263A;border:1px solid #2A4560;border-radius:18px;overflow:hidden"><div style="padding:26px 28px 4px"><div style="font-weight:800;font-size:22px;color:#E8EDF2">Gear<span style="color:#FFB21E">Up</span></div></div><div style="padding:4px 28px 6px;color:#c3d1e8;font-size:15px;line-height:1.65">${inner}</div><div style="padding:16px 28px 24px;border-top:1px solid #2A4560;color:#6f83a6;font-size:12px">GearUp Press · gearup.study · reply anytime, it reaches me${email?` · <a href="${unsubUrl(email)}" style="color:#6f83a6">unsubscribe</a>`:''}</div></div></div>`; }
 const H = t => `<h1 style="font-size:21px;color:#fff;margin:16px 0 10px">${t}</h1>`;
 
 const SEQ = [
@@ -100,7 +100,7 @@ export default async function handler(req, res){
   try{ const { data:un } = await supabase.from('leads').select('email').eq('unsubscribed',true); (un||[]).forEach(r=>unsub.add((r.email||'').toLowerCase())); }catch(e){}
   for(const u of users){
     const days=(now-new Date(u.created_at).getTime())/86400000;
-    const { data:pur } = await supabase.from('purchases').select('book_id').eq('user_id',u.id);
+    const { data:pur } = await supabase.from('purchases').select('book_id,created_at').eq('user_id',u.id);
     const owned=[...new Set((pur||[]).map(r=>r.book_id))].filter(b=>ALL.includes(b));
     if(!owned.length){
       // Registered free readers who have not bought: nurture until they do.
@@ -124,7 +124,10 @@ export default async function handler(req, res){
       if(ok){ await supabase.from('email_log').insert({user_id:u.id,email_key:rs.key}); sent++; }
       continue;
     }
-    const step=SEQ.find(s=> days>=s.day && days<s.day+s.window);
+    // Buyers are timed from their first purchase, not from the day the account was made.
+    if(unsub.has((u.email||'').toLowerCase())) continue;
+    const since=(now-Math.min(...(pur||[]).map(r=>new Date(r.created_at).getTime())))/86400000;
+    const step=SEQ.find(s=> since>=s.day && since<s.day+s.window);
     if(!step) continue;
     const { data:log } = await supabase.from('email_log').select('id').eq('user_id',u.id).eq('email_key',step.key).maybeSingle();
     if(log) continue;
@@ -132,7 +135,7 @@ export default async function handler(req, res){
     const ctx={ owned, missing };
     if(step.skip(ctx)){ await supabase.from('email_log').insert({user_id:u.id,email_key:step.key}); continue; }
     checked++;
-    const ok=await send(u.email, step.subject, wrap(step.build(ctx)));
+    const ok=await send(u.email, step.subject, wrap(step.build(ctx), u.email));
     if(ok){ await supabase.from('email_log').insert({user_id:u.id,email_key:step.key}); sent++; }
   }
   res.status(200).json({ ok:true, users:users.length, sent, checked });

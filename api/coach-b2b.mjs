@@ -1,4 +1,4 @@
-// GearUp — "coming soon" waitlist (Electrical & Embedded, EV, Civil i-Books).
+// GearUp — "coming soon" waitlist (Electrical & Embedded, Coding practice, EV, Civil).
 // POST { action:'waitlist', email, branch, consent }
 // (File name kept so existing links keep working; the old Interview Coach college features were removed —
 //  the AI interview product now lives at https://wynsync.tech/education/wynrise)
@@ -14,12 +14,18 @@ export default async function handler(req, res){
     // ---------------- public: coming-soon waitlist ----------------
     if (action === 'waitlist'){
       const email = String(b.email || '').trim().toLowerCase();
-      const branch = ['electrical','civil','ev'].includes(b.branch) ? b.branch : 'other';
+      const branch = ['electrical','civil','ev','coding'].includes(b.branch) ? b.branch : 'other';
       if (!EMAIL_RX.test(email)) return res.status(400).json({ error: 'Please enter a valid email.' });
       if (!b.consent) return res.status(400).json({ error: 'Please tick the consent box.' });
-      await supabase.from('leads').upsert(
-        { email, source: 'waitlist-'+branch, consent: true },
-        { onConflict: 'email', ignoreDuplicates: true });
+      // People already on file keep their first source and gain the waitlist tag.
+      const tag = 'waitlist-'+branch;
+      const { data: old, error: e1 } = await supabase.from('leads').select('source').eq('email', email).maybeSingle();
+      if (e1) throw e1;
+      const parts = String(old?.source || '').split(',').filter(Boolean);
+      const { error: e2 } = old
+        ? await supabase.from('leads').update({ source: [...new Set([...parts, tag])].join(',') }).eq('email', email)
+        : await supabase.from('leads').insert({ email, source: tag, consent: true });
+      if (e2) throw e2;
       return res.status(200).json({ ok: true });
     }
 

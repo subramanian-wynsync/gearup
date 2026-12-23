@@ -1,2 +1,4 @@
-{ "name":"gearup","version":"1.0.0","type":"module","private":true,
-  "dependencies":{ "stripe":"^17.0.0","@supabase/supabase-js":"^2.45.0" } }
+{ "name": "gearup", "version": "2.0.0", "type": "module", "private": true,
+  "scripts": { "start": "node server.mjs", "test": "node --test test/api.test.mjs", "build:stage": "esbuild src/stage.js --bundle --minify --format=iife --target=es2020 --outfile=assets/stage.js" },
+  "dependencies": { "@supabase/supabase-js": "^2.45.0", "stripe": "^17.0.0" },
+  "devDependencies": { "esbuild": "^0.24.0", "three": "0.170.0" } }

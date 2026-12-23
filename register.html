@@ -2,12 +2,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>GearUp: Create your free reader account</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="description" content="Create a free GearUp reader account and read the first 2 chapters of every interactive engineering i-Book.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
+<link rel="stylesheet" href="assets/fonts.css">
 <style>
 [hidden]{display:none!important}
 :root{--bg:#f3f2ed;--paper:#faf9f5;--sand:#eae8e1;--line:#e2dfd5;--line2:#d4d1c5;--ink:#1a1d20;--ink2:#444950;--dim:#626871;--cu:#c26d18;--cu2:#99520e;--grn:#15803d;--red:#b91c1c;
- --sg:"Space Grotesk","Helvetica Neue",Arial,sans-serif;--in:"Inter","Helvetica Neue",Arial,sans-serif;--mo:"JetBrains Mono",ui-monospace,monospace}
+ --sg:"Archivo","Helvetica Neue",Arial,sans-serif;--in:"Geist","Helvetica Neue",Arial,sans-serif;--mo:"Geist",ui-monospace,monospace}
 *{box-sizing:border-box;margin:0}
 body{padding:0 16px;background:var(--bg);color:var(--ink);font-family:var(--in);line-height:1.55;min-height:100vh;background-image:linear-gradient(rgba(194,109,24,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(194,109,24,.05) 1px,transparent 1px);background-size:40px 40px}
 a{color:var(--cu)}
@@ -80,7 +79,7 @@ label.f{display:block;font-family:var(--mo);font-size:10px;font-weight:700;color
     </div>
   </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/supabase.js"></script>
 <script src="config.js"></script><script src="auth.js"></script>
 <script>
 const gu=GearUpAuth(GEARUP_CONFIG.SUPABASE_URL,GEARUP_CONFIG.SUPABASE_ANON_KEY);
@@ -128,5 +127,5 @@ async function forgot(){
   note.className=error?'note':'note ok'; note.textContent=error?('Error: '+error.message):'✓ Reset link sent. Check your email.';
 }
 document.addEventListener('keydown',e=>{ if(e.key!=='Enter') return; if(!$('pIn').hidden) signin(); });
-</script><script defer src="/_vercel/insights/script.js"></script>
+</script>
 </body></html>

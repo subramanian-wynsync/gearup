@@ -14,8 +14,8 @@ const sig = e => crypto.createHmac('sha256', process.env.CRON_SECRET || 'gearup'
   .update(e).digest('hex').slice(0, 16);
 const unsub = e => `${SITE}/api/unsubscribe?e=${encodeURIComponent(e)}&s=${sig(e)}`;
 
-function btn(label, href){ return `<div style="text-align:center;margin:24px 0 8px"><a href="${href}" style="display:inline-block;background:#e0a668;color:#1c1206;font-weight:700;font-size:15px;text-decoration:none;padding:13px 28px;border-radius:10px">${label}</a></div>`; }
-function wrap(inner, email){ return `<div style="background:#080d18;padding:32px 0;font-family:Arial,Helvetica,sans-serif"><div style="max-width:540px;margin:0 auto;background:#0c1424;border:1px solid #22304a;border-radius:18px;overflow:hidden"><div style="padding:26px 28px 4px"><div style="font-weight:800;font-size:22px;color:#eaf1ff">Gear<span style="color:#C88A4B">Up</span></div></div><div style="padding:4px 28px 6px;color:#c3d1e8;font-size:15px;line-height:1.65">${inner}</div><div style="padding:16px 28px 24px;border-top:1px solid #22304a;color:#6f83a6;font-size:12px">GearUp Press · gearup.study · reply anytime, it reaches me · <a href="${unsub(email)}" style="color:#6f83a6">unsubscribe</a></div></div></div>`; }
+function btn(label, href){ return `<div style="text-align:center;margin:24px 0 8px"><a href="${href}" style="display:inline-block;background:#FFC34D;color:#0B1B2B;font-weight:700;font-size:15px;text-decoration:none;padding:13px 28px;border-radius:10px">${label}</a></div>`; }
+function wrap(inner, email){ return `<div style="background:#0B1B2B;padding:32px 0;font-family:Arial,Helvetica,sans-serif"><div style="max-width:540px;margin:0 auto;background:#12263A;border:1px solid #2A4560;border-radius:18px;overflow:hidden"><div style="padding:26px 28px 4px"><div style="font-weight:800;font-size:22px;color:#E8EDF2">Gear<span style="color:#FFB21E">Up</span></div></div><div style="padding:4px 28px 6px;color:#c3d1e8;font-size:15px;line-height:1.65">${inner}</div><div style="padding:16px 28px 24px;border-top:1px solid #2A4560;color:#6f83a6;font-size:12px">GearUp Press · gearup.study · reply anytime, it reaches me · <a href="${unsub(email)}" style="color:#6f83a6">unsubscribe</a></div></div></div>`; }
 const H = t => `<h1 style="font-size:21px;color:#fff;margin:16px 0 10px">${t}</h1>`;
 
 const STEPS = [
@@ -25,7 +25,7 @@ const STEPS = [
       `<p>A couple of days ago you grabbed my starter pack. If you worked through it, you already know the pattern: interviewers do not want definitions, they want to hear that you understand the idea behind them.</p>
        <p>The fastest way to build that: read the first 2 chapters of any GearUp i-Book, free. Real figures, interview Q&amp;A after every topic, and a quiz that scores you. It takes one minute to create your free reader account.</p>` +
       btn('Read 2 free chapters →', SITE + '/register.html') +
-      `<p>Want to practise answering out loud as well? Our sister product <a href="https://wynsync.tech/education/wynrise" style="color:#e0a668">WynRise</a> runs AI mock interviews with a full scorecard.</p>
+      `<p>Want to practise answering out loud as well? Our sister product <a href="https://wynsync.tech/education/wynrise" style="color:#FFC34D">WynRise</a> runs AI mock interviews with a full scorecard.</p>
        <p style="color:#9fb2d4;font-size:13px">Stuck on one of the 20? Reply with the question and I will answer it personally.</p>` },
   { flag: 'd6_sent', day: 6, maxDay: 14,
     subject: 'From 20 questions to 4,000: how readers prepare with GearUp 📘',

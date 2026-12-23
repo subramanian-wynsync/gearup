@@ -1,31 +1,40 @@
-# GearUp — deploy runbook (Payment Links + login + gated books)
+# GearUp: how the site works and how to run it
 
-Store buy buttons open your Stripe Payment Links directly. The Vercel backend only handles:
-account creation after payment (webhook) + serving books to buyers (book-url). Simpler env now.
+Interactive engineering books. Plain HTML pages, a small Node backend, no framework.
 
-## A. Books in Supabase Storage — DONE (bucket `books`, files biw/plastics/design/fea/cfd.html)
+| Part | Where |
+|---|---|
+| Homepage | `index.html`, `assets/home.css`, `assets/home.js` |
+| 3D car | `src/stage.js`, built into `assets/stage.js` with `npm run build:stage` |
+| Reader, portal, login | `reader.html`, `portal.html`, `login.html`, `register.html` |
+| Prices | `pricing.js` (page) and `api/_lib/pricing.mjs` (server). Change both; `npm test` checks they match |
+| Backend | `api/*.mjs`, started by `server.mjs` |
+| Logins, purchases, book files | Supabase project GEAR UP (private bucket `books`) |
+| Payments | Stripe Checkout, USD and EUR only, all countries |
+| Emails | Resend, domain gearup.study |
 
-## B. Deploy to Vercel
-1. Put this folder in a GitHub repo → import on vercel.com.
-2. Environment Variables (only 4 — all typed by you):
-   - STRIPE_SECRET_KEY = your sk_test_...
-   - STRIPE_WEBHOOK_SECRET = whsec_... (from step C)
-   - SUPABASE_URL = https://pzcitptxyftlrkvvpuji.supabase.co
-   - SUPABASE_SERVICE_ROLE_KEY = your Supabase service_role secret
-3. Deploy → note your URL (e.g. https://gearup-xxx.vercel.app).
+## Settings (environment variables)
+STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, RESEND_API_KEY, CRON_SECRET.
+Optional: ADMIN_EMAIL (extra owner for `/owner.html`), PORT, RUN_JOBS=0 (turns the daily emails off on a second copy).
 
-## C. Stripe webhook
-Developers → Webhooks → add https://YOURSITE/api/webhook → event checkout.session.completed
-→ copy signing secret into STRIPE_WEBHOOK_SECRET → redeploy.
+Keep CRON_SECRET the same when moving servers, or unsubscribe links in emails already sent stop working.
 
-## D. Point each Payment Link back to the site (so buyers log in after paying)
-For each of your 6 Payment Links → edit → "After payment" → Redirect →
-  https://YOURSITE/login.html?welcome=1
+## Stripe
+Prices are sent to Stripe by the server at checkout, so there are no prices or Payment Links to maintain in the Stripe dashboard.
+Webhook: `https://www.gearup.study/api/webhook`, events `checkout.session.completed` and `checkout.session.async_payment_succeeded`.
+If saving a purchase fails, the webhook answers 500 and Stripe sends it again.
 
-## E. Test (test mode)
-Open your site → Buy a book → pay with 4242 4242 4242 4242 → redirected to login →
-enter that email → magic-link → book unlocks from your private bucket.
+## Run it anywhere
+`docker build -t gearup . && docker run -d --restart unless-stopped --env-file .env -p 127.0.0.1:3010:3000 gearup`
+Then point the web server (Caddy) for www.gearup.study at port 3010. Health check: `/healthz`.
+The daily emails run inside the container at 09:00 and 09:30 UTC. Turn the old host off at the same time, so nobody is emailed twice.
 
-## Going live later
-Activate Stripe → recreate the 6 Payment Links in Live mode → send me the live URLs (I swap them)
-→ switch to live keys. ~10 min.
+## Before every release
+`npm install && npm test`
+
+## New edition of a book
+Replace `<book>.json` in the Supabase bucket and raise that book's number in `GB_BOOK_V` in `reader.html`, so readers download it again.
+
+## Guest passes
+Run in the Supabase SQL editor: `select * from gu_grant_vip('name@example.com','Name','College',14,'note');`
+Passes do not end by themselves: run `select gu_revoke_expired();` to close the expired ones.

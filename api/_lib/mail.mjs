@@ -7,11 +7,11 @@ export const NAMES = { biw:'Body in White', plastics:'Automotive Plastics & Glaz
 export const sig = e => crypto.createHmac('sha256', process.env.CRON_SECRET || 'gearup').update(e).digest('hex').slice(0, 16);
 export const unsubUrl = e => `${SITE}/api/unsubscribe?e=${encodeURIComponent(e)}&s=${sig(e)}`;
 export const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-export function btn(label, href){ return `<div style="text-align:center;margin:24px 0 8px"><a href="${href}" style="display:inline-block;background:#e0a668;color:#1c1206;font-weight:700;font-size:15px;text-decoration:none;padding:13px 28px;border-radius:10px">${label}</a></div>`; }
+export function btn(label, href){ return `<div style="text-align:center;margin:24px 0 8px"><a href="${href}" style="display:inline-block;background:#FFC34D;color:#0B1B2B;font-weight:700;font-size:15px;text-decoration:none;padding:13px 28px;border-radius:10px">${label}</a></div>`; }
 export const H = t => `<h1 style="font-size:21px;color:#fff;margin:16px 0 10px">${t}</h1>`;
 export function wrap(inner, email){
   const foot = email ? ` · <a href="${unsubUrl(email)}" style="color:#6f83a6">unsubscribe from tips &amp; offers</a>` : '';
-  return `<div style="background:#080d18;padding:32px 0;font-family:Arial,Helvetica,sans-serif"><div style="max-width:540px;margin:0 auto;background:#0c1424;border:1px solid #22304a;border-radius:18px;overflow:hidden"><div style="padding:26px 28px 4px"><div style="font-weight:800;font-size:22px;color:#eaf1ff">Gear<span style="color:#C88A4B">Up</span></div></div><div style="padding:4px 28px 6px;color:#c3d1e8;font-size:15px;line-height:1.65">${inner}</div><div style="padding:16px 28px 24px;border-top:1px solid #22304a;color:#6f83a6;font-size:12px">GearUp Press · gearup.study · reply anytime, it reaches me${foot}</div></div></div>`;
+  return `<div style="background:#0B1B2B;padding:32px 0;font-family:Arial,Helvetica,sans-serif"><div style="max-width:540px;margin:0 auto;background:#12263A;border:1px solid #2A4560;border-radius:18px;overflow:hidden"><div style="padding:26px 28px 4px"><div style="font-weight:800;font-size:22px;color:#E8EDF2">Gear<span style="color:#FFB21E">Up</span></div></div><div style="padding:4px 28px 6px;color:#c3d1e8;font-size:15px;line-height:1.65">${inner}</div><div style="padding:16px 28px 24px;border-top:1px solid #2A4560;color:#6f83a6;font-size:12px">GearUp Press · gearup.study · reply anytime, it reaches me${foot}</div></div></div>`;
 }
 export async function send(to, subject, html){
   const KEY = process.env.RESEND_API_KEY;

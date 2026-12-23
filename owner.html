@@ -1,7 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>GearUp — Owner</title>
+<link rel="stylesheet" href="assets/fonts.css">
 <style>
-:root{--bg:#080d18;--bg2:#0c1424;--panel:#111c30;--panel2:#15223a;--ink:#eaf1ff;--dim:#93a6c6;--line:rgba(130,175,255,.14);--gold:#C88A4B;--gold2:#e0a668;--grn:#5fd39a;--sg:"Space Grotesk","Arial",sans-serif;--mo:"JetBrains Mono","Courier New",monospace;--in:"Inter","Arial",sans-serif}
+:root{--bg:#0B1B2B;--bg2:#12263A;--panel:#12263A;--panel2:#1A3148;--ink:#E8EDF2;--dim:#A9B8C7;--line:#2A4560;--gold:#FFB21E;--gold2:#FFC34D;--grn:#5fd39a;--sg:"Archivo","Arial",sans-serif;--mo:"Geist","Courier New",monospace;--in:"Geist","Arial",sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--in);-webkit-font-smoothing:antialiased}
 .bar{position:sticky;top:0;background:rgba(12,20,36,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:14px 22px;z-index:10}
@@ -53,7 +54,7 @@ tr:last-child td{border-bottom:none}
     <div class="tblwrap"><table id="tbl"><thead><tr><th>Customer</th><th>Books</th><th>Reading progress</th><th>Joined</th></tr></thead><tbody id="rows"></tbody></table></div>
   </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/supabase.js"></script>
 <script src="config.js"></script><script src="auth.js"></script>
 <script>
 const gu=GearUpAuth(GEARUP_CONFIG.SUPABASE_URL,GEARUP_CONFIG.SUPABASE_ANON_KEY);
@@ -74,12 +75,12 @@ async function load(){
   document.getElementById('app').style.display='block';
 }
 function render(d){
-  const rev=d.revenue||{}; const c=rev.currency||'USD';
+  const R=d.revenue||[], show=k=>R.length?R.map(r=>money(r[k],r.currency)).join('<br>'):'0';
   document.getElementById('kpis').innerHTML=`
-    <div class="kpi hero"><div class="l">Net revenue</div><div class="v">${money(rev.net||0,c)}</div><div class="s">after refunds</div></div>
-    <div class="kpi"><div class="l">Gross</div><div class="v">${money(rev.gross||0,c)}</div><div class="s">${rev.refunded?('−'+money(rev.refunded,c)+' refunded'):'no refunds'}</div></div>
-    <div class="kpi"><div class="l">Paid orders</div><div class="v">${rev.count||0}</div><div class="s">successful charges</div></div>
-    <div class="kpi"><div class="l">Customers</div><div class="v">${d.customerCount||0}</div><div class="s">with a purchase</div></div>`;
+    <div class="kpi hero"><div class="l">Net revenue</div><div class="v">${show('net')}</div><div class="s">after refunds</div></div>
+    <div class="kpi"><div class="l">Gross</div><div class="v">${show('gross')}</div><div class="s">${R.some(r=>r.refunded)?'some orders refunded':'no refunds'}</div></div>
+    <div class="kpi"><div class="l">Paid orders</div><div class="v">${d.count||0}</div><div class="s">through Stripe</div></div>
+    <div class="kpi"><div class="l">Customers</div><div class="v">${d.customerCount||0}</div><div class="s">with books in their account</div></div>`;
   const bc=d.bookCounts||{}, bn=d.bookNames||{}; const max=Math.max(1,...Object.values(bc));
   document.getElementById('books').innerHTML=['biw','plastics','design','fea','cfd'].map(b=>
     `<div class="brow"><span class="bn">${esc(bn[b]||b)}</span><div class="track"><div class="fill" style="width:${Math.round((bc[b]||0)/max*100)}%"></div></div><span class="ct">${bc[b]||0}</span></div>`).join('');

@@ -6,8 +6,6 @@ import { send as sendMail, wrap, btn, H, NAMES, SITE, findUserByEmail } from './
 const stripe=new Stripe(process.env.STRIPE_SECRET_KEY);
 const WHSEC=process.env.STRIPE_WEBHOOK_SECRET;
 const supabase=createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
-const RESEND=process.env.RESEND_API_KEY;
-const FROM='Subramanian from GearUp <subramanian@gearup.study>';
 const BOOKS=['biw','plastics','design','fea','cfd'];
 
 function mapName(n){ n=(n||'').toLowerCase();
@@ -44,15 +42,6 @@ async function bookWelcome(email, items, created){
     `<p style="color:#9fb2d4;font-size:13px">Any problem at all, just reply to this email.</p>`));
 }
 
-async function sendEmail(to, subject, html){
-  if(!RESEND) return;
-  try{
-    await fetch('https://api.resend.com/emails',{method:'POST',
-      headers:{'Authorization':'Bearer '+RESEND,'Content-Type':'application/json'},
-      body:JSON.stringify({from:FROM,to,subject,html})});
-  }catch(e){ console.error('resend',e); }
-}
-
 export const config={api:{bodyParser:false}};
 export default async function handler(req,res){
   const ch=[]; for await(const c of req) ch.push(c); const raw=Buffer.concat(ch);
@@ -61,32 +50,37 @@ export default async function handler(req,res){
 
   try{
     // ---------- checkout completed: book purchase ----------
-    if(ev.type==='checkout.session.completed'){
+    if((ev.type==='checkout.session.completed'||ev.type==='checkout.session.async_payment_succeeded') && ev.data.object.payment_status!=='unpaid'){
       const s=ev.data.object;
       const email=(s.customer_details?.email||s.customer_email||'').toLowerCase();
 
       {
         let items=[];
         if(s.metadata?.gearup_items){ items=s.metadata.gearup_items.split(',').filter(Boolean); }
-        else { try{ const li=await stripe.checkout.sessions.listLineItems(s.id,{expand:['data.price.product'],limit:20});
+        else { const li=await stripe.checkout.sessions.listLineItems(s.id,{expand:['data.price.product'],limit:20});
           for(const l of li.data){ const id=mapName(l.price?.product?.name||l.description); if(id&&!items.includes(id)) items.push(id); }
-        }catch(e){ console.error('lineitems',e); } }
+        }
         if(items.includes('bundle')) items=BOOKS;
         if(email && items.length){
           // Signed-in buyers carry their account id, so the books land on that account even if they typed another email at checkout.
           let uid=s.metadata?.gearup_uid||null, created=false, acctEmail=email;
           if(uid){ const {data:gu}=await supabase.auth.admin.getUserById(uid); if(gu?.user){ acctEmail=(gu.user.email||email).toLowerCase(); } else uid=null; }
           if(!uid){ const r=await ensureUser(email); uid=r.uid; created=r.created; }
-          if(uid){
-            await supabase.from('purchases').upsert(items.map(b=>({user_id:uid,email:acctEmail,book_id:b})),{onConflict:'user_id,book_id'});
-            await bookWelcome(acctEmail, items, created);
-          }
-          console.log('provisioned', acctEmail, items);
+          if(!uid) throw new Error('no account for buyer');
+          // Stripe can deliver the same event twice: only new books trigger the email.
+          const {data:had,error:e1}=await supabase.from('purchases').select('book_id').eq('user_id',uid); if(e1) throw e1;
+          const fresh=items.filter(b=>!(had||[]).some(r=>r.book_id===b));
+          const {error:e2}=await supabase.from('purchases').upsert(items.map(b=>({user_id:uid,email:acctEmail,book_id:b})),{onConflict:'user_id,book_id'}); if(e2) throw e2;
+          if(fresh.length) await bookWelcome(acctEmail, items, created);
+          console.log('provisioned', s.id, items);
         }
       }
     }
 
-  }catch(e){ console.error('webhook handler', e); }
+  }catch(e){
+    // A 500 makes Stripe send the event again (for up to three days), so a paid order is never lost silently.
+    console.error('webhook handler', ev.id, e); return res.status(500).send('retry');
+  }
 
   res.status(200).send('ok');
 }

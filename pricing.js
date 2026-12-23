@@ -1,39 +1,32 @@
-/* GearUp i-Book pricing — browser copy. Numbers must match api/_lib/pricing.mjs.
-   Amounts are minor units (paise / cents). */
+/* GearUp i-Book pricing, browser copy. Numbers must match api/_lib/pricing.mjs (npm test checks this).
+   USD and EUR only, from every country. Amounts are in cents. */
 (function(){
   var BOOKS = {
-    biw:      { inr: 79900, usd: 849, eur: 749 },
-    plastics: { inr: 79900, usd: 849, eur: 749 },
-    design:   { inr: 59900, usd: 649, eur: 549 },
-    fea:      { inr: 59900, usd: 649, eur: 549 },
-    cfd:      { inr: 59900, usd: 649, eur: 549 }
+    biw:      { usd: 849, eur: 749 },
+    plastics: { usd: 849, eur: 749 },
+    design:   { usd: 649, eur: 549 },
+    fea:      { usd: 649, eur: 549 },
+    cfd:      { usd: 649, eur: 549 }
   };
   function discountFor(n){ return n >= 5 ? 0.30 : n === 4 ? 0.20 : n === 3 ? 0.15 : n === 2 ? 0.10 : 0; }
-  var EUR = 'AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE NO IS LI CH'.split(' ');
-  function guessCurrency(){
+  function guess(){
+    try{ var s = localStorage.getItem('gu_cur'); if (s === 'usd' || s === 'eur') return s; }catch(e){}
     try{ var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-      if (/Calcutta|Kolkata/.test(tz)) return 'inr';
-      if (/^Europe\//.test(tz) && !/London|Dublin|Moscow|Istanbul|Kiev|Kyiv|Minsk/.test(tz)) return 'eur';
-    }catch(e){}
+      if (/^Europe\//.test(tz) && !/London|Moscow|Istanbul|Kiev|Kyiv|Minsk/.test(tz)) return 'eur'; }catch(e){}
     return 'usd';
   }
   var P = {
-    BOOKS: BOOKS, discountFor: discountFor, currency: guessCurrency(),
+    BOOKS: BOOKS, discountFor: discountFor, currency: guess(),
+    setCurrency: function(c){ if (c === 'usd' || c === 'eur'){ P.currency = c; try{ localStorage.setItem('gu_cur', c); }catch(e){} } },
     price: function(id){ return (BOOKS[id]||{})[P.currency] || 0; },
-    fmt: function(minor, cur){ cur = cur || P.currency; var v = minor/100;
-      if (cur === 'inr') return '₹' + Math.round(v).toLocaleString('en-IN');
-      var s = (Math.round(v*100)/100).toFixed(2);
-      return cur === 'eur' ? '€' + s : '$' + s; },
-    quote: function(ids){ var list = ids.filter(function(id,i){ return BOOKS[id] && ids.indexOf(id)===i; });
-      var sum = list.reduce(function(t,id){ return t + BOOKS[id][P.currency]; }, 0);
-      var d = discountFor(list.length); var total = Math.round(sum*(1-d));
-      if (P.currency === 'inr') total = Math.round(total/100)*100;
+    fmt: function(minor, cur){ return ((cur || P.currency) === 'eur' ? '€' : '$') + (minor/100).toFixed(2); },
+    quote: function(ids){
+      var list = ids.filter(function(id,i){ return BOOKS[id] && ids.indexOf(id)===i; });
+      var sum = list.reduce(function(t,id){ return t + BOOKS[id][P.currency]; }, 0), d = discountFor(list.length);
+      var total = Math.round(sum*(1-d));
       return { sum: sum, total: total, discount: d, saved: sum-total, n: list.length }; },
     ready: null
   };
-  // Ask the server which currency this visitor pays in (same rule the checkout uses).
-  P.ready = fetch('/api/create-checkout-session').then(function(r){ return r.ok ? r.json() : null; })
-    .then(function(j){ if (j && j.currency && BOOKS.biw[j.currency]) P.currency = j.currency; return P; })
-    .catch(function(){ return P; });
+  P.ready = Promise.resolve(P);
   window.GU_PRICING = P;
 })();
