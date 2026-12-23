@@ -314,6 +314,7 @@ function emblem(size) {   // size = width in metres, facing +z
   const mat = o => { const m = new THREE.MeshPhysicalMaterial({ transparent: true, ...o }); mats.push(m); return m; };
   const chrome = mat({ color: '#f3f6f8', metalness: 1, roughness: .13, envMapIntensity: 1.5 }), letter = mat({ color: '#ffffff', metalness: .35, roughness: .28, emissive: new THREE.Color('#ffffff'), emissiveIntensity: .32, clearcoat: 1 }), enamel = mat({ color: '#0a1c30', side: THREE.DoubleSide, metalness: .2, roughness: .25, clearcoat: 1, clearcoatRoughness: .05 }), sun = mat({ color: '#FFB21E', metalness: .2, roughness: .3, emissive: new THREE.Color('#FFB21E'), emissiveIntensity: .35, clearcoat: 1 });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), enamel); dome.rotation.x = Math.PI / 2; dome.scale.set(a * .97, a * .09, b * .97); g.add(dome);
+  const back = new THREE.Mesh(new THREE.CircleGeometry(1, 48), enamel); back.scale.set(a, b, 1); g.add(back);
   const ringPts = Array.from({ length: 96 }, (_, i) => { const t = i / 96 * Math.PI * 2; return new THREE.Vector3(Math.cos(t) * a, Math.sin(t) * b, a * .035); });
   const ring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ringPts, true), 160, a * .065, 14, true), chrome); g.add(ring);
   const k = a * 1.42 / SEI.w;
