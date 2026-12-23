@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { unsubUrl } from './_lib/mail.mjs';
+import { nextReaderEmail } from './_lib/journey.mjs';
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
 const RESEND = process.env.RESEND_API_KEY;
 const FROM = 'Subramanian from GearUp <subramanian@gearup.study>';
@@ -14,7 +15,7 @@ const H = t => `<h1 style="font-size:21px;color:#fff;margin:16px 0 10px">${t}</h
 
 const SEQ = [
   { key:'d2', day:2, window:5, subject:'Have you opened your first book yet? 🔧',
-    skip:()=>false,
+    skip:(ctx)=> ctx.reading, // already reading: nothing to remind them of
     build:()=> H('Have you opened your books yet?')+
       `<p>Hey! It's been a couple of days since you picked up your GearUp books, and I wanted to make sure you got in okay.</p>
        <p>If you haven't started, here's the easiest way in: log in, open any book, and try the practice quiz at the end of a chapter. The mechanic keeps you company, and it's a surprisingly good way to find your level.</p>`+
@@ -41,49 +42,6 @@ const SEQ = [
       btn('Back to your books →', SITE+'/login.html') },
 ];
 
-// Free-reader (registered, not yet bought) sequence. Stops the moment they buy anything.
-const RSEQ = [
-  { key:'r1', day:1, window:3, subject:'Your 2 free chapters are waiting 📘',
-    build:(ctx)=> H(`${ctx.first}, did you open your free chapters?`)+
-      `<p>Your GearUp reader account unlocks the first 2 chapters of all five i-Books: real OEM figures, interview Q&amp;A and a chapter quiz at the end.</p>
-       <p>A good place to start: <b style="color:#fff">${NAMES[ctx.pick]}</b>. Twenty minutes and you'll know whether it's your kind of book.</p>`+
-      btn('Read my free chapters →', SITE+'/reader.html?book='+ctx.pick) },
-  { key:'r3', day:3, window:4, subject:'The question interviewers ask first 🔧',
-    build:(ctx)=> H('The question that opens most panels')+
-      `<p>In eighteen years on both sides of the interview table, one pattern never changes: panels start with the fundamentals and push until you run out of "why".</p>
-       <p>Every GearUp chapter ends with the interview Q&amp;A for exactly that. Try the Q&amp;A at the end of chapter 1 in any i-Book and see how many you can answer out loud.</p>`+
-      btn('Try the chapter 1 Q&A →', SITE+'/portal.html') },
-  { key:'r6', day:6, window:4, subject:'What 2,000 of my students did differently',
-    build:()=> H('What my best students did differently')+
-      `<p>They didn't read more. They read with a question in mind, drew the load path themselves, then checked the figure. That is how the i-Books are built: concept, figure, real case, interview Q&amp;A, quiz.</p>
-       <p>If the free chapters worked for you, the full books go all the way to expert level.</p>`+
-      btn('See all five i-Books →', SITE+'/#books') },
-  { key:'r10', day:10, window:5, subject:'Build your library (up to 30% off)',
-    build:()=> H('The more you add, the more you save')+
-      `<p>Every GearUp i-Book is a one-time purchase with lifetime access and free updates. And bundles get cheaper as they grow:</p>
-       <ul style="color:#dbe5f5;padding-left:20px"><li>2 books: 10% off</li><li>3 books: 15% off</li><li>4 books: 20% off</li><li><b style="color:#fff">All 5 books: 30% off</b></li></ul>`+
-      btn('Pick my i-Books →', SITE+'/portal.html') },
-  { key:'r15', day:15, window:7, subject:'Placement season comes quickly',
-    build:()=> H('Placement season comes quickly')+
-      `<p>The engineers who do well in OEM and Tier-1 interviews are rarely the ones who studied longest. They are the ones who could explain one real part end to end: its material, how it's made, how it fails, and why.</p>
-       <p>That is exactly what the full chapters walk you through, one component at a time.</p>`+
-      btn('Continue past chapter 2 →', SITE+'/portal.html') },
-  { key:'r22', day:22, window:8, subject:'Still with me? One question 🔧',
-    build:()=> H('Can I ask you one thing?')+
-      `<p>You signed up for GearUp about three weeks ago. Is there something the i-Books are missing for you, a topic, a format, a price? Just hit reply and tell me. I read every answer.</p>`+
-      btn('Back to my free chapters →', SITE+'/portal.html') },
-];
-// After the 3-week sequence: one gentle reminder a month, for 6 months, until they buy.
-const MONTHLY = [
-  { subject:'Your free chapters are still open 📘', build:(ctx)=> H(`Still here when you're ready, ${ctx.first}`)+
-      `<p>Your GearUp reader account is active, and the first 2 chapters of every i-Book are still open for you. If exams or interviews are coming up, a chapter a day adds up fast.</p>`+btn('Open my i-Books →', SITE+'/portal.html') },
-  { subject:'One component, end to end', build:()=> H('Can you explain one part end to end?')+
-      `<p>Material, process, failure mode, and why. That's the answer that stands out in an OEM interview, and it's how every GearUp chapter is written. Pick one i-Book and go past chapter 2.</p>`+btn('See the i-Books →', SITE+'/#books') },
-  { subject:'Save up to 30% on your GearUp library', build:()=> H('Build your library, save up to 30%')+
-      `<p>2 i-Books save 10%, 3 save 15%, 4 save 20%, and all 5 save 30%. One payment, lifetime access, free updates.</p>`+btn('Pick my i-Books →', SITE+'/portal.html') },
-];
-const PICKS = { 'Automobile / Automotive':'biw', 'Production / Manufacturing':'plastics', 'Aerospace':'cfd', 'Mechatronics':'fea' };
-
 async function send(to, subject, html){
   if(!RESEND) return false;
   try{ const r=await fetch('https://api.resend.com/emails',{ method:'POST', headers:{'Authorization':'Bearer '+RESEND,'Content-Type':'application/json'}, body:JSON.stringify({from:FROM,to:[to],reply_to:REPLY_TO,subject,html}) });
@@ -105,23 +63,13 @@ export default async function handler(req, res){
     if(!owned.length){
       // Registered free readers who have not bought: nurture until they do.
       if(u.user_metadata?.source!=='register' || unsub.has((u.email||'').toLowerCase())) continue;
-      // newest step that is due and not yet sent (at most one email per reader per day)
-      let rs=null;
-      for(const cand of RSEQ.filter(s=> days>=s.day && days<s.day+s.window).reverse()){
-        const { data:rlog } = await supabase.from('email_log').select('id').eq('user_id',u.id).eq('email_key',cand.key).maybeSingle();
-        if(!rlog){ rs=cand; break; }
-      }
-      if(!rs && days>=30 && days<30*7){
-        const m=Math.floor(days/30); const key='m'+m;
-        const { data:mlog } = await supabase.from('email_log').select('id').eq('user_id',u.id).eq('email_key',key).maybeSingle();
-        if(!mlog){ const t=MONTHLY[(m-1)%MONTHLY.length]; rs={ key, subject:t.subject, build:t.build }; }
-      }
-      if(!rs) continue;
+      const [{ data:prog }, { data:log }] = await Promise.all([
+        supabase.from('progress').select('*').eq('user_id',u.id), supabase.from('email_log').select('email_key,sent_at').eq('user_id',u.id) ]);
+      const mail=nextReaderEmail({ user:u, progress:prog||[], log:log||[], owned, now });
+      if(!mail) continue;
       checked++;
-      const first=String(u.user_metadata?.name||'there').split(' ')[0];
-      const ctx={ first, pick: PICKS[u.user_metadata?.department]||'biw' };
-      const ok=await send(u.email, rs.subject, wrap(rs.build(ctx), u.email));
-      if(ok){ await supabase.from('email_log').insert({user_id:u.id,email_key:rs.key}); sent++; }
+      const ok=await send(u.email, mail.subject, wrap(mail.html, u.email));
+      if(ok){ await supabase.from('email_log').insert({user_id:u.id,email_key:mail.key}); sent++; }
       continue;
     }
     // Buyers are timed from their first purchase, not from the day the account was made.
@@ -132,7 +80,8 @@ export default async function handler(req, res){
     const { data:log } = await supabase.from('email_log').select('id').eq('user_id',u.id).eq('email_key',step.key).maybeSingle();
     if(log) continue;
     const missing=ALL.filter(b=>!owned.includes(b));
-    const ctx={ owned, missing };
+    const { data:bp } = await supabase.from('progress').select('book_id').eq('user_id',u.id);
+    const ctx={ owned, missing, reading:(bp||[]).some(p=>owned.includes(p.book_id)) };
     if(step.skip(ctx)){ await supabase.from('email_log').insert({user_id:u.id,email_key:step.key}); continue; }
     checked++;
     const ok=await send(u.email, step.subject, wrap(step.build(ctx), u.email));

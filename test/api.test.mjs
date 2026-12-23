@@ -1,7 +1,7 @@
 // Runs the real functions against stand-ins for Supabase, Stripe and Resend. Nothing leaves this machine.
 import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http'; import { spawn } from 'node:child_process'; import fs from 'node:fs'; import vm from 'node:vm'; import Stripe from 'stripe';
 import * as srv from '../api/_lib/pricing.mjs';
-const mails = [], db = { purchases: [], leads: [], email_log: [], users: [] }; let failPurchases = false;
+const mails = [], db = { purchases: [], leads: [], email_log: [], users: [], progress: [] }; let failPurchases = false;
 const fake = http.createServer(async (q, r) => {
   let b = ''; for await (const c of q) b += c; const u = new URL(q.url, 'http://x'), p = u.pathname, J = (o, s = 200) => { r.writeHead(s, { 'Content-Type': 'application/json' }); r.end(JSON.stringify(o)); };
   if (p === '/auth/v1/admin/users' && q.method === 'POST') { const d = JSON.parse(b); if (db.users.find(x => x.email === d.email)) return J({ msg: 'exists' }, 422); const n = { id: 'u' + (db.users.length + 1), email: d.email, created_at: '2020-01-01' }; db.users.push(n); return J(n); }
@@ -51,3 +51,33 @@ test('site is served, private files are not', async () => {
   for (const p of ['/server.mjs', '/package.json', '/package-lock.json', '/SETUP.md', '/.env', '/.git/config', '/api/_lib/mail.mjs', '/api/nope', '/assets/%2e%2e/server.mjs', '/node_modules/stripe/package.json', '/src/stage.js']) assert.equal((await fetch(S + p)).status, 404, p);
   assert.equal((await fetch(S + '/coach', { redirect: 'manual' })).status, 302);
 });
+
+const { nextReaderEmail } = await import('../api/_lib/journey.mjs');
+const T0 = Date.UTC(2027, 0, 1), ago = d => new Date(T0 - d * 864e5).toISOString();
+const reader = (days, extra = {}) => ({ created_at: ago(days), user_metadata: { name: 'Asha K', department: 'Aerospace', source: 'register' }, app_metadata: {}, ...extra });
+const prog = (idle, data) => [{ book_id: 'cfd', updated_at: ago(idle), data: { r: { '0.0': 1 }, freeDone: 0, freeTotal: 2, ...data } }];
+const key = (o) => nextReaderEmail({ now: T0, ...o })?.key ?? null;
+test('reader emails follow behaviour', () => {
+  const r0 = d => [{ email_key: 'r0', sent_at: ago(d) }];
+  assert.equal(key({ user: reader(.5), log: r0(.5) }), null);
+  assert.equal(key({ user: reader(2), log: r0(2) }), 'n1');
+  assert.equal(key({ user: reader(2.5), log: r0(2.5), progress: prog(.2) }), null, 'reading now: leave them alone');
+  assert.equal(key({ user: reader(5), log: r0(5), progress: prog(3) }), 's2');
+  assert.equal(key({ user: reader(5), log: r0(5), progress: prog(1, { freeDone: 2, next: 'Chapter 3' }) }), 'f0');
+  const co = reader(5, { app_metadata: { gu_checkout: { at: ago(1), items: ['cfd', 'evil'], currency: 'eur' } } });
+  assert.equal(key({ user: co, log: r0(5), progress: prog(1, { freeDone: 2 }) }), 'c1', 'an unfinished payment comes first');
+  assert.equal(key({ user: co, log: r0(5), progress: prog(1), owned: ['cfd'] }), null, 'no reminder for a book they own');
+  assert.equal(key({ user: reader(400), log: r0(400) }), null, 'silence after the sequence ends');
+});
+test('nobody gets two emails within two days, or the same one twice, in any story', () => {
+  for (const story of ['never', 'starts', 'finishes', 'checkout']) { const log = [{ email_key: 'r0', sent_at: ago(0) }], got = [];
+    for (let d = 1; d < 200; d++) { const now = T0 + d * 864e5, at = x => new Date(T0 + x * 864e5).toISOString();
+      const m = nextReaderEmail({ now, log, user: { created_at: at(0), user_metadata: { name: 'A' }, app_metadata: story === 'checkout' && d > 6 ? { gu_checkout: { at: at(6), items: ['biw'], currency: 'usd' } } : {} },
+        progress: story === 'never' || d < 3 ? [] : [{ book_id: 'biw', updated_at: at(3), data: { r: { a: 1 }, freeDone: story === 'starts' ? 1 : 2, freeTotal: 2 } }] });
+      if (m) { assert.ok(!/undefined|NaN/.test(m.subject + m.html), m.key); log.push({ email_key: m.key, sent_at: new Date(now).toISOString() }); got.push([d, m.key]); } }
+    assert.equal(new Set(got.map(g => g[1])).size, got.length); got.reduce((a, b) => { assert.ok(b[0] - a[0] >= 2 || b[1] === 'c1', story); return b; }, [-9]); assert.ok(got.length <= 11 && got.at(-1)[0] < 131); if (process.env.V) console.log(story, got.map(g => g.join(':')).join(' ')); }
+});
+test('text a reader could tamper with is escaped in the email', () => { const m = nextReaderEmail({ now: T0, user: reader(5), progress: prog(3, { where: '<img src=x>' }) }); assert.ok(!m.html.includes('<img src=x>')); });
+test('the daily job sends the behaviour email and logs it', async () => { mails.length = 0; const at = d => new Date(Date.now() - d * 864e5).toISOString();
+  db.users.push({ id: 'r9', email: 'r9@x.com', created_at: at(5), user_metadata: { name: 'Ravi', source: 'register' }, app_metadata: {} }); db.progress.push({ user_id: 'r9', book_id: 'fea', updated_at: at(3), data: { r: { '0.1': 1 }, freeDone: 0, freeTotal: 2, where: 'Stress Concentration' } });
+  const run = () => fetch(S + '/api/cron-emails', { headers: { Authorization: 'Bearer cs' } }); await run(); const m = mails.find(x => x.to[0] === 'r9@x.com'); assert.match(m.subject, /Stress Concentration/); assert.match(m.html, /unsubscribe/); db.email_log.forEach(l => l.sent_at ||= l.created_at); await run(); assert.equal(mails.filter(x => x.to[0] === 'r9@x.com').length, 1); });

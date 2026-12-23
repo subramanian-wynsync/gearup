@@ -38,3 +38,9 @@ Replace `<book>.json` in the Supabase bucket and raise that book's number in `GB
 ## Guest passes
 Run in the Supabase SQL editor: `select * from gu_grant_vip('name@example.com','Name','College',14,'note');`
 Passes do not end by themselves: run `select gu_revoke_expired();` to close the expired ones.
+
+## Reader v3 (Dec 2026): before going live
+1. Run `migrations/2026-12-23-reading-state.sql` once in Supabase (adds one column to `progress`). Until then the reader still works, but emails cannot see what people have read.
+2. Paid chapters: put extras inside the book JSON, never in `assets/enrich.js` (that file is public). Supported fields: `topic.fig` (a figure name, or a list), `topic.answers` ([[question, answer], ...]), `chapter.mcqs`.
+3. When a book file is replaced in storage, raise its number in `BOOK_V` in `assets/reader.js`.
+4. Reader emails live in `api/_lib/journey.mjs`; `npm test` replays four reader stories over 200 days.

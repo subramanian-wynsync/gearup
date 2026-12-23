@@ -81,6 +81,10 @@ export default async function handler(req, res) {
     if (user?.email) params.customer_email = user.email;
     const session = await stripe.checkout.sessions.create(params);
 
+    // Remember that a signed-in reader got as far as the payment page, so one helpful reminder can follow if they do not finish.
+    // app_metadata can only be written by the server; the entry goes stale by itself and is ignored once they own the book.
+    if (user) { try { await supabase.auth.admin.updateUserById(user.id, { app_metadata: { gu_checkout: { at: new Date().toISOString(), items: q.ids, currency } } }); } catch (e) { console.error('checkout note', e); } }
+
     return res.status(200).json({ url: session.url });
   } catch (e) {
     console.error('create-checkout-session', e);

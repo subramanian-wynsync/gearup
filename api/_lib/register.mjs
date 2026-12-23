@@ -12,7 +12,7 @@ function welcome(name){
   const books = ['biw','plastics','design','fea','cfd'].map(id =>
     `<li style="margin:6px 0"><a href="${SITE}/reader.html?book=${id}" style="color:#FFC34D;text-decoration:none">${NAMES[id]}</a></li>`).join('');
   return H(`Welcome to GearUp, ${esc(name)} 🔧`) +
-    `<p>Your free reader account is ready. You can read <b style="color:#fff">the first 2 chapters of every GearUp i-Book</b>, with the real figures, interview Q&amp;A and chapter quizzes:</p>
+    `<p>Your free reader account is ready. You can read <b style="color:#fff">the first 2 chapters of every GearUp i-Book</b>, with working figures you can play with, interview questions and a chapter test:</p>
      <ul style="color:#dbe5f5;padding-left:20px">${books}</ul>` +
     btn('Start reading →', SITE + '/portal.html') +
     `<p>When you're ready for the full book, the more you add the more you save: 2 books 10% off, 3 books 15%, 4 books 20%, and all 5 at 30% off.</p>
