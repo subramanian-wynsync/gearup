@@ -491,7 +491,7 @@ const ex = U.uExplode.value, showS = layer === 1 ? 0 : 1, showK = layer === 2 ? 
     const so = Math.max(cur.uMetal * mix(1, show[1], cur.uMetal), cur.uPlastic * .16); biw.update(ex * cur.uMetal, so * (cur.uMetal > .5 || ex > .1 ? 1 : 0));
     bm.m.opacity = so; for (const o of bm.list) { o.visible = so > .05; o.position.copy(o.userData.p); o.position.z += ex * .62 * o.userData.s; }
 const bo = (1 - cur.uMetal) * (1 - cur.uFea) * (1 - cur.uDraw);
-    for (const g of badges) { g.position.copy(g.userData.off).multiplyScalar(ex).add(g.userData.p); g.visible = bo > .02; for (const m of g.userData.e.userData.mats) m.opacity = bo; }
+    for (const g of badges) { g.position.copy(g.userData.off).multiplyScalar(ex).add(g.userData.p); g.visible = bo > .02; for (const m of g.userData.e.userData.mats) { m.opacity = bo; m.transparent = bo < .99; } }
     // the emblem flies in from beside the camera, turns twice and locks onto the nose; it does so again on a return to the top
     if (pos > 1.2) left = true; else if (left && target < .05 && pos < .06) { left = false; if (!still) fly = FLY_FROM - .3; }
     if (pos < .5 || fly > FLY_FROM) fly += dt; const ft = clamp((fly - FLY_FROM) / FLY_FOR, 0, 1);
