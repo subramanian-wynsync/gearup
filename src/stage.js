@@ -431,10 +431,10 @@ export function mountStage(canvas, opts = {}) {
   const bm = beams(); bm.list.forEach(o => car.add(o));
   // SEI emblem on nose and tail, and on the wheel centres
   const badge = (size, p, ry, rx, off) => { const g = new THREE.Group(), e = emblem(size); g.add(e); g.rotation.set(0, ry, 0); e.rotation.x = rx; g.position.set(...p); g.userData = { p: new THREE.Vector3(...p), off: new THREE.Vector3(...off), e }; car.add(g); return g; };
-  const nose = badge(.45, [-2.186, .592, 0], -Math.PI / 2, -.27, [-.62, -.02, 0]), tail = badge(.26, [2.172, .735, 0], Math.PI / 2, -.21, [.95, .3, 0]), badges = [nose, tail];
+  const nose = badge(.21, [-2.190, .592, 0], -Math.PI / 2, -.27, [-.62, -.02, 0]), tail = badge(.16, [2.172, .735, 0], Math.PI / 2, -.21, [.95, .3, 0]), badges = [nose, tail];
   const dockQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.27, 0, 0)));
   nose.rotation.set(0, 0, 0); nose.children[0].rotation.set(0, 0, 0); nose.quaternion.copy(dockQ);
-  const flash = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  const flash = new THREE.Mesh(new THREE.PlaneGeometry(1.0, .67), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: 'varying vec2 u; uniform float t; void main(){ float d=length(u*vec2(1.,1.25)); float r=smoothstep(.10,.0,abs(d-t*.85-.12))*(1.-t); float g=exp(-d*d*16.)*pow(1.-t,3.); float s=exp(-abs(u.y)*42.)*exp(-abs(u.x)*3.2)*pow(1.-t,2.); gl_FragColor=vec4(vec3(1.,.93,.78)*(r*.55+g*.8+s),1.); }' })); flash.position.z = .05; flash.renderOrder = 8; flash.visible = false; nose.add(flash);
   let fly = still ? 9 : 0, left = false; const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const FLY_FROM = 1.5, FLY_FOR = 2.1;   // seconds: starts once the panels have closed
@@ -499,7 +499,7 @@ const bo = (1 - cur.uMetal) * (1 - cur.uFea) * (1 - cur.uDraw);
     if (fly < FLY_FROM) nose.visible = false; nose.scale.setScalar(1); nose.quaternion.copy(dockQ);
     if (ft > 0 && ft < 1) { const e = ft < .5 ? 2 * ft * ft : 1 - Math.pow(-2 * ft + 2, 2) / 2; p0.copy(cam.position).lerp(av, .42); p0.y += .22; p1.set(-3.0, .95, 1.25);
       nose.position.set((1 - e) ** 2 * p0.x + 2 * e * (1 - e) * p1.x + e * e * nose.position.x, (1 - e) ** 2 * p0.y + 2 * e * (1 - e) * p1.y + e * e * nose.position.y, (1 - e) ** 2 * p0.z + 2 * e * (1 - e) * p1.z + e * e * nose.position.z);
-      qa.copy(cam.quaternion).slerp(dockQ, smooth(.35, .95, e)); qb.setFromAxisAngle(Y, (1 - Math.pow(e, .8)) * Math.PI * 4); nose.quaternion.copy(qa).multiply(qb); nose.scale.setScalar(mix(1.9, 1, smooth(0, .9, e)) * smooth(0, .12, ft)); }
+      qa.copy(cam.quaternion).slerp(dockQ, smooth(.35, .95, e)); qb.setFromAxisAngle(Y, (1 - Math.pow(e, .8)) * Math.PI * 4); nose.quaternion.copy(qa).multiply(qb); nose.scale.setScalar(mix(4.1, 1, smooth(.25, 1, e)) * smooth(0, .12, ft)); }
     const hit = (fly - FLY_FROM - FLY_FOR) / .75; flash.visible = hit > 0 && hit < 1; flash.material.uniforms.t.value = clamp(hit, 0, 1);
     if (hit > 0 && hit < .5) nose.scale.setScalar(1 + .10 * Math.exp(-hit * 14) * Math.cos(hit * 38)); // it seats with a small knock
     const um = under.material; um.opacity = clamp(1 - U.uExplode.value * 5, 0, 1) * (1 - cur.uDraw) * (1 - cur.uPlastic) * (1 - smooth(.3, .6, cur.uMetal)); under.visible = cabin.visible = um.opacity > .02;
