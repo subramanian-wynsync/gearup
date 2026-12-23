@@ -301,11 +301,28 @@ function beams() {   // side-intrusion beams travel with the door inners
   return { list: g, m };
 }
 
-function plateTexture(kind) {
-  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = kind === 'cap' ? 512 : 256; const W = 512, H = c.height; x.textAlign = 'center'; x.textBaseline = 'middle';
-  if (kind === 'badge') { const e = (r, f) => { x.beginPath(); x.ellipse(W / 2, H / 2, W / 2 - r, H / 2 - r, 0, 0, 7); x.fillStyle = f; x.fill(); }; e(2, '#f4f7f9'); e(16, '#0B1B2B'); x.fillStyle = '#fff'; x.font = '900 142px Archivo, Arial, sans-serif'; x.fillText('GUS', W / 2, H / 2 + 8, 370); }
-  if (kind === 'plate') { x.fillStyle = '#0b1b2b'; x.beginPath(); x.roundRect(0, 58, W, 140, 20); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.roundRect(7, 65, W - 14, 126, 15); x.fill(); x.fillStyle = '#0b1b2b'; x.font = '800 112px Archivo, Arial, sans-serif'; x.fillText('SEI', W / 2, H / 2 + 6); }
-  if (kind === 'cap') { x.beginPath(); x.arc(256, 256, 254, 0, 7); x.fillStyle = '#0B1B2B'; x.fill(); x.fillStyle = '#fff'; x.font = '900 190px Archivo, Arial, sans-serif'; x.fillText('SEI', 256, 268, 400); }
+// SEI emblem: cut-metal letters on midnight enamel inside a chrome oval. The E is three free bars, the middle one saffron.
+const SEI = (() => {
+  const sh = pts => pts.map(([x, y]) => [x + y * .2, y]), at = (pts, dx) => pts.map(([x, y]) => [x + dx, y]);
+  const S = [[1, 1], [.13, 1], [0, .87], [0, .51], [.13, .38], [.75, .38], [.75, .24], [0, .24], [.0, 0], [.87, 0], [1, .13], [1, .49], [.87, .62], [.25, .62], [.25, .76], [1, .76]];
+  const bar = (y, w) => [[0, y], [w, y], [w, y + .24], [0, y + .24]];
+  const list = [[sh(S), 0], ...[0, .38, .76].map((y, i) => [sh(at(bar(y, i === 1 ? .86 : 1), 1.24)), i === 1 ? 1 : 0]), [sh(at([[0, 0], [.27, 0], [.27, 1], [0, 1]], 2.48)), 0]];
+  return { list, w: 2.95 };
+})();
+function emblem(size) {   // size = width in metres, facing +z
+  const g = new THREE.Group(), a = size / 2, b = a * .52, mats = [];
+  const mat = o => { const m = new THREE.MeshPhysicalMaterial({ transparent: true, ...o }); mats.push(m); return m; };
+  const chrome = mat({ color: '#f3f6f8', metalness: 1, roughness: .13, envMapIntensity: 1.5 }), letter = mat({ color: '#ffffff', metalness: .35, roughness: .28, emissive: new THREE.Color('#ffffff'), emissiveIntensity: .32, clearcoat: 1 }), enamel = mat({ color: '#0a1c30', side: THREE.DoubleSide, metalness: .2, roughness: .25, clearcoat: 1, clearcoatRoughness: .05 }), sun = mat({ color: '#FFB21E', metalness: .2, roughness: .3, emissive: new THREE.Color('#FFB21E'), emissiveIntensity: .35, clearcoat: 1 });
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), enamel); dome.rotation.x = Math.PI / 2; dome.scale.set(a * .97, a * .09, b * .97); g.add(dome);
+  const ringPts = Array.from({ length: 96 }, (_, i) => { const t = i / 96 * Math.PI * 2; return new THREE.Vector3(Math.cos(t) * a, Math.sin(t) * b, a * .035); });
+  const ring = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ringPts, true), 160, a * .065, 14, true), chrome); g.add(ring);
+  const k = a * 1.42 / SEI.w;
+  for (const [pts, c] of SEI.list) { const sp = new THREE.Shape(pts.map(q => new THREE.Vector2((q[0] - SEI.w / 2) * k, (q[1] - .5) * k))); const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sp, { depth: a * .05, bevelEnabled: true, bevelSize: k * .025, bevelThickness: a * .025, bevelSegments: 3 }), c ? sun : letter); m.position.z = a * .075; g.add(m); }
+  g.traverse(o => { if (o.isMesh) o.renderOrder = 6; }); g.userData.mats = mats; return g;
+}
+function capTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.beginPath(); x.arc(128, 128, 127, 0, 7); x.fillStyle = '#0a1c30'; x.fill(); const k = 176 / SEI.w;
+  for (const [pts, s] of SEI.list) { x.beginPath(); pts.forEach((q, i) => x[i ? 'lineTo' : 'moveTo'](128 + (q[0] - SEI.w / 2) * k, 128 - (q[1] - .5) * k)); x.fillStyle = s ? '#FFB21E' : '#f3f6f8'; x.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
@@ -380,7 +397,7 @@ function dims() {
 // ---------------------------------------------------------------------------
 // The looks. Order matches the page: hero, then the five books.
 const LOOKS = {
-  hero:     { bg: '#0B1B2B', cam: [-4.9, 1.55, 4.7], at: [0, .62, 0], fov: 34, u: {} },
+  hero:     { bg: '#0B1B2B', cam: [-5.75, 1.5, 3.9], at: [0, .62, 0], fov: 34, u: {} },
   biw:      { bg: '#0B1B2B', cam: [-4.7, 3.0, 5.6], at: [0, .74, 0], fov: 38, u: { uMetal: 1, uExplode: .62 }, weld: 1 },
   plastics: { bg: '#16344B', cam: [-5.2, 1.9, 4.3], at: [0, .66, 0], fov: 38, u: { uPlastic: 1, uExplode: .4 } },
   design:   { bg: '#EDEFF0', cam: [.2, .6, 11.6], at: [.2, .52, 0], fov: 30, u: { uDraw: 1, uCut: .3 }, dim: 1 },
@@ -411,14 +428,17 @@ export function mountStage(canvas, opts = {}) {
   for (const x of WHEELS) for (const s of [1, -1]) { const w = wheel(), h = new THREE.Group(); h.add(w); h.rotation.x = s > 0 ? Math.PI / 2 : -Math.PI / 2; h.position.set(x, R, .79 * s); h.userData = { s, w }; car.add(h); wheels.push(h); }
   const biw = buildBIW({ surf, NEXP, WHEELS, R }); car.add(biw.root);
   const bm = beams(); bm.list.forEach(o => car.add(o));
-  // badges: GUS on nose and tail, SEI on the plate and wheel centres
-  const decal = (kind, w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: plateTexture(kind), transparent: true, roughness: .35, metalness: .1, polygonOffset: true, polygonOffsetFactor: -4 }));
-  const badges = [];
-  const put = (kind, w, h, p, ry, rz, off) => { const m = decal(kind, w, h), g = new THREE.Group(); m.rotation.set(rz, 0, 0); g.rotation.y = ry; g.add(m); g.position.set(...p); g.userData = { p: new THREE.Vector3(...p), off: new THREE.Vector3(...off), m: m.material }; g.renderOrder = 4; m.renderOrder = 4; car.add(g); badges.push(g); };
-  put('badge', .30, .15, [-2.192, .585, 0], -Math.PI / 2, -.27, [-.62, -.02, 0]); put('plate', .40, .2, [-2.242, .415, 0], -Math.PI / 2, -.27, [-.62, -.02, 0]); put('badge', .24, .12, [2.178, .735, 0], Math.PI / 2, -.21, [.95, .3, 0]);
-  const capM = new THREE.MeshStandardMaterial({ map: plateTexture('cap'), transparent: true, roughness: .4 });
+  // SEI emblem on nose and tail, and on the wheel centres
+  const badge = (size, p, ry, rx, off) => { const g = new THREE.Group(), e = emblem(size); g.add(e); g.rotation.set(0, ry, 0); e.rotation.x = rx; g.position.set(...p); g.userData = { p: new THREE.Vector3(...p), off: new THREE.Vector3(...off), e }; car.add(g); return g; };
+  const nose = badge(.45, [-2.186, .592, 0], -Math.PI / 2, -.27, [-.62, -.02, 0]), tail = badge(.26, [2.172, .735, 0], Math.PI / 2, -.21, [.95, .3, 0]), badges = [nose, tail];
+  const dockQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-.27, 0, 0)));
+  nose.rotation.set(0, 0, 0); nose.children[0].rotation.set(0, 0, 0); nose.quaternion.copy(dockQ);
+  const flash = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'varying vec2 u; uniform float t; void main(){ float d=length(u*vec2(1.,1.25)); float r=smoothstep(.10,.0,abs(d-t*.85-.12))*(1.-t); float g=exp(-d*d*16.)*pow(1.-t,3.); float s=exp(-abs(u.y)*42.)*exp(-abs(u.x)*3.2)*pow(1.-t,2.); gl_FragColor=vec4(vec3(1.,.93,.78)*(r*.55+g*.8+s),1.); }' })); flash.position.z = .05; flash.renderOrder = 8; flash.visible = false; nose.add(flash);
+  let fly = still ? 9 : 0, left = false; const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  const FLY_FROM = 1.5, FLY_FOR = 2.1;   // seconds: starts once the panels have closed
+  const capM = new THREE.MeshStandardMaterial({ map: capTexture(), transparent: true, roughness: .4 });
   for (const h of wheels) { const c = new THREE.Mesh(new THREE.CircleGeometry(.043, 32), capM); c.rotation.x = -Math.PI / 2; c.position.y = .1062; h.userData.w.add(c); }
-  document.fonts && document.fonts.load('900 40px Archivo').then(() => { const set = (m, k) => { m.map.dispose(); m.map = plateTexture(k); m.needsUpdate = true; }; ['badge', 'plate', 'badge'].forEach((k, i) => set(badges[i].userData.m, k)); set(capM, 'cap'); if (!running) draw(.016); }).catch(() => {});
   const under = new THREE.Mesh(new THREE.BoxGeometry(3.7, .34, 1.36), new THREE.MeshBasicMaterial({ color: '#05080b', transparent: true })); under.position.set(0, .42, 0); car.add(under);
   const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.0, .3, 1.3), under.material); cabin.position.set(.35, .74, 0); car.add(cabin);
   const flow = flowLines(small ? 190 : 380); scene.add(flow);
@@ -470,7 +490,17 @@ export function mountStage(canvas, opts = {}) {
 const ex = U.uExplode.value, showS = layer === 1 ? 0 : 1, showK = layer === 2 ? 0 : 1; show[0] += (showK - show[0]) * Math.min(1, dt * 9); show[1] += (showS - show[1]) * Math.min(1, dt * 9); U_SHOW[0].value = show[0]; U_SHOW[1].value = show[1];
     const so = Math.max(cur.uMetal * mix(1, show[1], cur.uMetal), cur.uPlastic * .16); biw.update(ex * cur.uMetal, so * (cur.uMetal > .5 || ex > .1 ? 1 : 0));
     bm.m.opacity = so; for (const o of bm.list) { o.visible = so > .05; o.position.copy(o.userData.p); o.position.z += ex * .62 * o.userData.s; }
-    const bo = (1 - cur.uMetal) * (1 - cur.uFea) * (1 - cur.uDraw); for (const g of badges) { g.position.copy(g.userData.off).multiplyScalar(ex).add(g.userData.p); g.userData.m.opacity = bo; g.visible = bo > .02; }
+const bo = (1 - cur.uMetal) * (1 - cur.uFea) * (1 - cur.uDraw);
+    for (const g of badges) { g.position.copy(g.userData.off).multiplyScalar(ex).add(g.userData.p); g.visible = bo > .02; for (const m of g.userData.e.userData.mats) m.opacity = bo; }
+    // the emblem flies in from beside the camera, turns twice and locks onto the nose; it does so again on a return to the top
+    if (pos > 1.2) left = true; else if (left && target < .05 && pos < .06) { left = false; if (!still) fly = FLY_FROM - .3; }
+    if (pos < .5 || fly > FLY_FROM) fly += dt; const ft = clamp((fly - FLY_FROM) / FLY_FOR, 0, 1);
+    if (fly < FLY_FROM) nose.visible = false; nose.scale.setScalar(1); nose.quaternion.copy(dockQ);
+    if (ft > 0 && ft < 1) { const e = ft < .5 ? 2 * ft * ft : 1 - Math.pow(-2 * ft + 2, 2) / 2; p0.copy(cam.position).lerp(av, .42); p0.y += .22; p1.set(-3.0, .95, 1.25);
+      nose.position.set((1 - e) ** 2 * p0.x + 2 * e * (1 - e) * p1.x + e * e * nose.position.x, (1 - e) ** 2 * p0.y + 2 * e * (1 - e) * p1.y + e * e * nose.position.y, (1 - e) ** 2 * p0.z + 2 * e * (1 - e) * p1.z + e * e * nose.position.z);
+      qa.copy(cam.quaternion).slerp(dockQ, smooth(.35, .95, e)); qb.setFromAxisAngle(Y, (1 - Math.pow(e, .8)) * Math.PI * 4); nose.quaternion.copy(qa).multiply(qb); nose.scale.setScalar(mix(1.9, 1, smooth(0, .9, e)) * smooth(0, .12, ft)); }
+    const hit = (fly - FLY_FROM - FLY_FOR) / .75; flash.visible = hit > 0 && hit < 1; flash.material.uniforms.t.value = clamp(hit, 0, 1);
+    if (hit > 0 && hit < .5) nose.scale.setScalar(1 + .10 * Math.exp(-hit * 14) * Math.cos(hit * 38)); // it seats with a small knock
     const um = under.material; um.opacity = clamp(1 - U.uExplode.value * 5, 0, 1) * (1 - cur.uDraw) * (1 - cur.uPlastic) * (1 - smooth(.3, .6, cur.uMetal)); under.visible = cabin.visible = um.opacity > .02;
     for (const m of mats) { const kd = m.userData.kind; m.visible = !(kd === 4 && cur.uMetal + cur.uPlastic < .02) && !(kd > 0 && kd < 4 && cur.uMetal > .985); m.material.depthWrite = !((kd === 0 || kd === 4) && cur.uPlastic > .5); if (kd === 2) { m.material.opacity = mix(1, .62, Math.max(clamp(U.uExplode.value * 2, 0, 1), 0)); } }
     flow.material.uniforms.uT.value += dt * (.18 + v * .95); flow.material.uniforms.uA.value = fl; flow.material.uniforms.uV.value = v; flow.visible = fl > .01;
@@ -495,7 +525,8 @@ const ex = U.uExplode.value, showS = layer === 1 ? 0 : 1, showK = layer === 2 ? 
     set(name, v) { user[name] = v; if (!running) draw(.016); },
     start() { if (running) return; running = true; last = performance.now(); requestAnimationFrame(loop); },
     stop() { running = false; },
-    jump(v) { target = pos = v; intro = 1; for (let i = 0; i < 40; i++) time += .05; KEYS.forEach(n => cur[n] = null); draw(.05); },
+    jump(v) { target = pos = v; intro = 1; fly = 9; for (let i = 0; i < 40; i++) time += .05; KEYS.forEach(n => cur[n] = null); draw(.05); },
+    emblem(t) { fly = FLY_FROM + t * FLY_FOR; draw(0); },
     background: () => '#' + bg.getHexString(),
   };
 }
