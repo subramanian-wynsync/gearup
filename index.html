@@ -16,7 +16,7 @@
 </div></header>
 <main>
 <div class="story" id="story">
- <div class="stick" id="stick"><canvas id="car" role="img" aria-label="A 3D car that changes with each book: bare metal body, plastic and glass parts, engineering drawing, stress plot, and wind tunnel"></canvas><span class="dimlab" data-d="0,-.16,.98">2 700</span><span class="dimlab" data-d="0,-.36,.98">4 400</span><span class="dimlab" data-d="2.45,.7,.98">1 430</span></div>
+ <div class="stick" id="stick"><canvas id="car" role="img" aria-label="A 3D car that changes with each book: bare metal body, plastic and glass parts, engineering drawing, stress plot, and wind tunnel"></canvas><svg class="leads" id="leads" aria-hidden="true"></svg><div id="calls" aria-hidden="true"></div><ul class="grades" id="grades"><li><i style="background:#DDE4EA"></i>Skin panels</li><li><i style="background:#FFA51A"></i>Press-hardened steel, safety cage</li><li><i style="background:#6FA9CF"></i>High-strength steel</li><li><i style="background:#8D9AA6"></i>Mild steel</li><li class="n">Typical grades, simplified</li></ul><span class="dimlab" data-d="0,-.16,.98">2 700</span><span class="dimlab" data-d="0,-.36,.98">4 400</span><span class="dimlab" data-d="2.45,.7,.98">1 430</span></div>
  <div class="acts">
   <section class="act hero" id="start"><div class="in"><div class="copy">
     <h1>Take the car apart.</h1>
@@ -25,9 +25,10 @@
   </div><p class="hint">Drag to turn it. Scroll to take it apart.</p></div></section>
   <section class="act " id="biw" data-book="biw" aria-label="Body in White"><div class="in"><div class="copy">
     <h2>Everything you never see once the paint is on.</h2>
-    <p>Pull the body apart and you find out how it was meant to go together: which panel carries load, which only carries paint, and where the weld gun has to reach.</p>
+    <p>Skin panels give the car its shape. The structure under them carries the load and protects the people inside. Pull them apart and see which is which.</p>
     <p class="meta"><b>Body in White.</b> 40 chapters, 107 figures</p>
     <div class="rig no-drag"><label for="r-biw">Pull the panels apart<output id="o-biw" for="r-biw"></output></label><input type="range" id="r-biw" min="0" max="100" value="62"></div>
+    <div class="layers no-drag" role="group" aria-label="Show"><button data-layer="0" aria-pressed="true">Everything</button><button data-layer="1" aria-pressed="false">Skin panels</button><button data-layer="2" aria-pressed="false">Structure</button></div>
     <details class="ask no-drag"><summary><small>An interviewer will ask</small>What is a crumple zone, and what is a load path?</summary><p>Front and rear structures are tuned to collapse progressively and absorb crash energy while the passenger cell stays rigid. Load paths are the routes that steer those crash forces around the occupants.</p></details>
     <div class="row"><a class="btn" href="reader.html?book=biw">Read 2 chapters free</a><button class="btn line" data-add="biw" aria-pressed="false">Add to my set</button></div>
   </div></div></section>

@@ -2,6 +2,7 @@
 // Every panel is the same lofted surface; the fragment shader decides which part of it each mesh keeps.
 // Built with esbuild → assets/stage.js (see SETUP.md).
 import * as THREE from 'three';
+import { buildBIW } from './biw.js';
 
 const L = 2.2;                         // half length (m)
 const WHEELS = [-1.36, 1.34], R = 0.335;
@@ -78,13 +79,13 @@ function buildSurface() {
 // Part list. id drives the mask in the shader; box = loose [x0,x1,u0,u1] used to keep each index small.
 // kind: 0 sheet metal, 1 plastic, 2 glass, 3 lamp, 4 inner structure
 const PARTS = [
-  { id: 1, name: 'hood', kind: 0, box: [-2.2, -.7, 1, 2], off: [-.25, .62, 0] },
-  { id: 2, name: 'fender', kind: 0, box: [-2.2, -.5, 0, 1.6], off: [-.2, .08, .55] },
-  { id: 3, name: 'front door', kind: 0, box: [-1.1, .5, 0, 2], off: [-.05, 0, .78] },
-  { id: 4, name: 'rear door', kind: 0, box: [.2, 1.5, 0, 2], off: [.1, 0, .78] },
-  { id: 5, name: 'quarter', kind: 0, box: [.8, 2.2, 0, 2], off: [.3, .1, .5] },
-  { id: 6, name: 'roof', kind: 0, box: [-.4, 1.4, 1, 2], off: [.05, .72, 0] },
-  { id: 7, name: 'tailgate', kind: 0, box: [1.3, 2.2, .4, 2], off: [.72, .32, 0] },
+  { id: 1, name: 'hood', kind: 0, box: [-2.2, -.7, 1, 2], off: [-.2, .78, 0] },
+  { id: 2, name: 'fender', kind: 0, box: [-2.2, -.5, 0, 1.6], off: [-.18, .1, .8] },
+  { id: 3, name: 'front door', kind: 0, box: [-1.1, .5, 0, 2], off: [-.05, 0, 1.12] },
+  { id: 4, name: 'rear door', kind: 0, box: [.2, 1.5, 0, 2], off: [.1, 0, 1.12] },
+  { id: 5, name: 'body side outer', kind: 0, box: [-1.1, 2.2, 0, 2], off: [.3, .1, .8] },
+  { id: 6, name: 'roof', kind: 0, box: [-.4, 1.4, 1, 2], off: [.05, .74, 0] },
+  { id: 7, name: 'tailgate', kind: 0, box: [1.3, 2.2, .4, 2], off: [.95, .3, 0] },
   { id: 8, name: 'front bumper', kind: 1, box: [-2.2, -1.4, 0, 2], off: [-.62, -.02, 0] },
   { id: 9, name: 'rear bumper', kind: 1, box: [1.4, 2.2, 0, 1.2], off: [.66, -.05, 0] },
   { id: 10, name: 'cladding', kind: 1, box: [-2, 2, 0, 1], off: [0, -.02, .42] },
@@ -92,7 +93,10 @@ const PARTS = [
   { id: 12, name: 'side glass', kind: 2, box: [-1, 1.7, 1, 2], off: [0, .12, .6] },
   { id: 13, name: 'rear glass', kind: 2, box: [.9, 2, 1, 2], off: [.5, .52, 0] },
   { id: 14, name: 'lamps', kind: 3, box: [-2.2, 2.2, .5, 2], off: [0, 0, 0] },
-  { id: 20, name: 'inner structure', kind: 4, box: [-2, 2, 0, 2], off: [0, 0, 0] },
+  { id: 21, name: 'hood inner', kind: 4, box: [-2.2, -.7, 1, 2], off: [-.12, .42, 0], inset: .03 },
+  { id: 22, name: 'front door inner', kind: 4, box: [-1.1, .5, 0, 2], off: [-.03, 0, .62], inset: .055 },
+  { id: 23, name: 'rear door inner', kind: 4, box: [.2, 1.5, 0, 2], off: [.06, 0, .62], inset: .055 },
+  { id: 24, name: 'tailgate inner', kind: 4, box: [1.3, 2.2, .4, 2], off: [.55, .18, 0], inset: .04 },
 ];
 
 const MASK = /* glsl */`
@@ -123,6 +127,7 @@ int partAt(vec3 p, vec2 pu, float zn){
   if(u>1.035 && u<1.60 && x>-.84 && x<1.42 && zn>.845) return 12;
   // metal
   if(u>1.0 && x<=cowl && zn<.88 && x>-2.02) return 1;
+  if(u>1.0 && zn<=.845 && x>-.97 && x<1.75 && !(zn<=.80 && x>-.12 && x<1.22)) return 5; // body side outer: A-pillar, roof rail, quarter
   if(x<-.70) return 2;
   if(u>1.0 && zn<=.845 && x>-.12 && x<1.22) return 6;
   if(x>1.70 && p.y>.64 && zn<.86) return 7;
@@ -131,21 +136,21 @@ int partAt(vec3 p, vec2 pu, float zn){
   if(x<1.02+.24*smoothstep(.55,.95,p.y)) return 4;
   return 5;
 }
-bool structureAt(vec3 p, vec2 pu, float zn){
-  float x=pu.x,u=pu.y;
-  if(arch(p)<${(R + .06).toFixed(3)}) return false;
-  bool rail = u>1.0 && zn>.70 && zn<.90 && x>-.95 && x<1.75;                   // roof rail and A-pillar
-  bool sill = u<.20 && x>-1.0 && x<1.05;
-  bool belt = u>.86 && u<1.05 && x>-1.9 && x<1.8;
-  bool a = u<1.0 && x>-.98 && x<-.76;
-  bool b = u<1.75 && x>.22 && x<.40 && zn>.70;
-  bool c = x>1.12 && x<1.40 && (u<1.0 || zn>.70);
-  bool d = x>1.72 && x<1.90 && zn>.62;
-  bool bow = u>1.0 && zn<.80 && ((x>-.06&&x<.06)||(x>.50&&x<.60)||(x>1.02&&x<1.14));
-  bool cross_ = u>1.0 && x>-1.06 && x<-.92;
-  bool front = x<-1.80 && x>-1.93 && p.y>.42;
-  return rail||sill||belt||a||b||c||d||bow||cross_||front;
-}`;
+// Closure inners: the pressed panel behind each skin. Returns distance to the nearest opening (negative = hole).
+float rbox(vec2 p, vec2 c, vec2 h, float r){ vec2 q=abs(p-c)-h+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
+float innerAt(int id, vec3 p, vec2 pu, float zn){
+  float x=pu.x, d=1.; vec2 q=p.xy; float az=abs(p.z);
+  if(id==21){ if(partAt(p,pu,zn)!=1) return -1.;
+    float cx=x+1.44; // bonnet webs: a ring of openings round a centre cone field
+    for(int i=0;i<3;i++){ float zc=float(i)*.235; d=min(d,(length(vec2((x+1.72-.05*float(i))/1.0,(az-zc)/.9))-.078)); d=min(d,(length(vec2((x+1.20-.045*float(i))/1.15,(az-zc)/.9))-.080)); }
+    for(int i=0;i<3;i++){ float zc=.118+float(i)*.235; d=min(d,length(vec2((x+1.46-.05*float(i)),(az-zc)/.95))-.072); }
+    return d; }
+  if(id==22){ if(partAt(p,pu,zn)!=3) return -1.; if(pu.y>1.) return 1.;
+    d=min(rbox(q,vec2(-.12,.60),vec2(.27,.095),.07),length(q-vec2(-.50,.47))-.082); d=min(d,rbox(q,vec2(-.52,.70),vec2(.075,.05),.04)); d=min(d,rbox(q,vec2(-.10,.415),vec2(.22,.028),.028)); d=min(d,length(q-vec2(.22,.42))-.024); return d; }
+  if(id==23){ if(partAt(p,pu,zn)!=4) return -1.; if(pu.y>1.) return 1.;
+    d=min(rbox(q,vec2(.66,.64),vec2(.22,.085),.065),length(q-vec2(.45,.46))-.066); d=min(d,rbox(q,vec2(.70,.44),vec2(.11,.028),.028)); d=min(d,rbox(q,vec2(1.03,.80),vec2(.06,.035),.03)); return d; }
+  if(id==24){ if(partAt(p,pu,zn)!=7) return -1.; d=min(rbox(vec2(az,p.y),vec2(.22,.76),vec2(.13,.05),.04),rbox(vec2(az,p.y),vec2(.52,.80),vec2(.09,.05),.04)); return d; }
+  return -1.; }`;
 
 // Stress field used for the FEA look: hot at the pillar joints, sills and strut area.
 const STRESS = /* glsl */`
@@ -160,6 +165,7 @@ vec3 ramp(float t){ t=clamp(t,0.,1.);
   vec3 a=vec3(.055,.235,.42),b=vec3(.13,.62,.74),c=vec3(.56,.83,.42),d=vec3(1.,.74,.12),e=vec3(.90,.22,.10);
   if(t<.25) return mix(a,b,t/.25); if(t<.5) return mix(b,c,(t-.25)/.25); if(t<.75) return mix(c,d,(t-.5)/.25); return mix(d,e,(t-.75)/.25); }`;
 
+const U_SHOW = [{ value: 1 }, { value: 1 }];   // skins, structure
 const U = {                       // shared by every body mesh
   uTime: { value: 0 }, uExplode: { value: 0 }, uMetal: { value: 0 }, uPlastic: { value: 0 }, uDraw: { value: 0 },
   uFea: { value: 0 }, uFlow: { value: 0 }, uTwist: { value: 0 }, uCut: { value: 3 }, uPaper: { value: new THREE.Color('#EDEFF0') }, uInk: { value: new THREE.Color('#0B1B2B') },
@@ -168,20 +174,20 @@ const U = {                       // shared by every body mesh
 function bodyMaterial(p) {
   const glass = p.kind === 2;
   const m = new THREE.MeshPhysicalMaterial({
-    color: glass ? '#0a1016' : p.kind === 1 ? '#15191d' : p.kind === 3 ? '#ffffff' : p.kind === 4 ? '#c0cad3' : '#FFB21E',
+    color: glass ? '#0a1016' : p.kind === 1 ? '#15191d' : p.kind === 3 ? '#ffffff' : p.kind === 4 ? '#b9c4cd' : '#FFB21E',
     metalness: p.kind === 0 ? .25 : p.kind === 4 ? .85 : 0, roughness: glass ? .06 : p.kind === 1 ? .62 : p.kind === 4 ? .42 : .34,
     clearcoat: p.kind === 0 || glass ? 1 : 0, clearcoatRoughness: .06, side: THREE.DoubleSide, envMapIntensity: .95,
     transparent: true,
   });
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U, { uPart: { value: p.id }, uOff: { value: new THREE.Vector3(...p.off) }, uKind: { value: p.kind } });
+    Object.assign(s.uniforms, U, { uPart: { value: p.id }, uOff: { value: new THREE.Vector3(...p.off) }, uKind: { value: p.kind }, uInset: { value: p.inset || 0 }, uShow: U_SHOW[p.kind === 4 ? 1 : 0] });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec2 pu; varying vec2 vPu; varying vec3 vP;
-        uniform vec3 uOff; uniform float uExplode,uTwist,uKind,uPlastic,uMetal;`)
+        uniform vec3 uOff; uniform float uExplode,uTwist,uKind,uPlastic,uMetal,uInset;`)
       .replace('#include <begin_vertex>', `
         vec3 transformed=position; vPu=pu; vP=position;
-        if(uKind>3.5) transformed-=normal*.028;
+        if(uKind>3.5) transformed-=normal*uInset;
         float an=uTwist*position.x*.13; float cs=cos(an),sn=sin(an);
         vec3 q=transformed-vec3(0.,.62,0.); transformed=vec3(q.x,cs*q.y-sn*q.z,sn*q.y+cs*q.z)+vec3(0.,.62,0.);
         vec3 off=uOff; off.z*=sign(position.z);
@@ -189,20 +195,20 @@ function bodyMaterial(p) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec2 vPu; varying vec3 vP;
-        uniform float uKind,uTime,uMetal,uPlastic,uDraw,uFea,uFlow,uTwist,uCut; uniform vec3 uPaper,uInk;
+        uniform float uShow,uKind,uTime,uMetal,uPlastic,uDraw,uFea,uFlow,uTwist,uCut; uniform vec3 uPaper,uInk;
         ${MASK} ${STRESS}
         float ln(float v,float w){ float d=fwidth(v); return 1.-smoothstep(d*w,d*(w+1.),abs(fract(v-.5)-.5)); }`)
       .replace('#include <color_fragment>', `
         float a_=(vPu.y-1.)*1.5707963; float zn=vPu.y<1.?1.:pow(max(cos(a_),0.0001),2./mix(2.5,3.35,smoothstep(-1.05,-.4,vPu.x)));
         if(arch(vP)<${(R + .045).toFixed(3)} && vPu.y<1.) discard;
         int me=int(uPart+.5);
-        if(me==20){ if(!structureAt(vP,vPu,zn)) discard; }
+        float inn=1.; if(me>20){ inn=innerAt(me,vP,vPu,zn); if(inn<0.) discard; }
         else {
           if(partAt(vP,vPu,zn)!=me) discard;
         }
         // shut lines: sample the neighbours a couple of millimetres away
         float edge=0.;
-        if(me!=20){ vec2 e=vec2(.0055,0.); 
+        if(me<20){ vec2 e=vec2(.0055,0.); 
           vec3 px=dFdx(vP),py=dFdy(vP); vec2 ux=dFdx(vPu),uy=dFdy(vPu);
           float sc=clamp(.0065/max(length(px)+length(py),1e-5),.6,3.);
           float zx=dFdx(zn),zy=dFdy(zn);
@@ -223,7 +229,8 @@ function bodyMaterial(p) {
         if(uKind<.5||uKind>3.5) al*=1.-uPlastic*.93;
         if(uKind>.5&&uKind<1.5) col=mix(col,vec3(1.,.445,.012),uPlastic);
         if(uKind>1.5&&uKind<2.5) col=mix(col,vec3(.27,.65,1.),uPlastic*.85);
-        if(uKind>3.5) al*=clamp(uMetal+uPlastic,0.,1.);
+        if(uKind>3.5){ al*=clamp(uMetal+uPlastic,0.,1.); col*=mix(1.55,1.,smoothstep(.004,.011,inn))*mix(.62,1.,smoothstep(.011,.026,inn)); }
+        al*=mix(1.,uShow,uMetal);
         // wind tunnel: clay model
         if(!lamp) col=mix(col,uKind<1.5?vec3(.80,.83,.85):vec3(.30,.36,.41),uFlow);
         edge*=1.-uDraw;
@@ -242,10 +249,11 @@ function bodyMaterial(p) {
         metalnessFactor=mix(metalnessFactor,.92,uMetal*step(uKind,.5)); metalnessFactor*=1.-max(uFea,uFlow);`)
       .replace('#include <opaque_fragment>', `
         float drl=vP.x<0.?smoothstep(.0,.012,vP.y-(.695+(vPu.x+2.13)*.16)):1.; if(lamp) outgoingLight=mix(outgoingLight,vec3(.02),.8*step(vP.x,0.)*(1.-uDraw)*(1.-uFea)); if(lamp) outgoingLight+= (vP.x<0.?vec3(1.,.97,.9)*(.10+1.5*drl):vec3(1.1,.04,.02))*(1.-uFea)*(1.-uDraw)*(1.-uFlow*.8);
+        if(uKind<.5||uKind>3.5) outgoingLight+=diffuseColor.rgb*.13*uMetal;
         if(uFea>.001) outgoingLight=mix(outgoingLight,diffuseColor.rgb*(.62+.55*clamp(normal.y*.5+.6,0.,1.)),uFea*.95);
         if(uDraw>.001){
           float e2=0.; vec3 px=dFdx(vP),py=dFdy(vP); vec2 ux=dFdx(vPu),uy=dFdy(vPu); float zx=dFdx(zn),zy=dFdy(zn);
-          if(me!=20&&(partAt(vP+px*1.1,vPu+ux*1.1,zn+zx*1.1)!=me||partAt(vP-px*1.1,vPu-ux*1.1,zn-zx*1.1)!=me||partAt(vP+py*1.1,vPu+uy*1.1,zn+zy*1.1)!=me||partAt(vP-py*1.1,vPu-uy*1.1,zn-zy*1.1)!=me)) e2=1.;
+          if(me<20&&(partAt(vP+px*1.1,vPu+ux*1.1,zn+zx*1.1)!=me||partAt(vP-px*1.1,vPu-ux*1.1,zn-zx*1.1)!=me||partAt(vP+py*1.1,vPu+uy*1.1,zn+zy*1.1)!=me||partAt(vP-py*1.1,vPu-uy*1.1,zn-zy*1.1)!=me)) e2=1.;
           float sil=smoothstep(.30,.10,abs(dot(normalize(normal),normalize(vViewPosition))));
           float sec=ln(vPu.x*5.,.5)*.26+ln(vPu.y*7.,.5)*.12+ln(vP.z*4.,.5)*.0;
           float cut=1.-smoothstep(.010,.018,abs(vPu.x-uCut));
@@ -287,16 +295,18 @@ function wheel() {
   return g;
 }
 
-function chassis() {
-  // floor, tunnel, longitudinal rails and cross-members: what is left when the panels lift away
-  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#a9b4be', metalness: .8, roughness: .42, transparent: true });
-  const b = (w, h, d, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = ry; g.add(o); };
-  b(2.0, .02, 1.52, .02, .245, 0); b(2.0, .13, .2, .02, .31, 0);
-  for (const s of [1, -1]) { b(1.15, .1, .09, -1.42, .42, .42 * s); b(1.0, .09, .09, 1.48, .44, .44 * s); b(.55, .09, .1, -.78, .33, .47 * s, .15 * s); }
-  b(.09, .09, 1.05, -1.93, .44, 0); b(.08, .1, 1.05, 1.92, .46, 0); b(.1, .09, 1.5, -.18, .3, 0); b(.1, .09, 1.5, .52, .3, 0);
-  b(.03, .52, 1.36, -.99, .58, 0); b(.75, .02, 1.0, 1.45, .5, 0);
-  for (const s of [1, -1]) { const t = new THREE.Mesh(new THREE.CylinderGeometry(.1, .15, .36, 24, 1, true), m); t.position.set(-1.36, .7, .58 * s); g.add(t); }
-  m.side = THREE.DoubleSide; g.userData.m = m; return g;
+function beams() {   // side-intrusion beams travel with the door inners
+  const g = [], m = new THREE.MeshStandardMaterial({ color: '#ffa51a', metalness: .45, roughness: .42, transparent: true });
+  for (const s of [1, -1]) for (const [a, b] of [[[-.66, .66], [.24, .45]], [[.38, .66], [.98, .5]]]) { const A = new THREE.Vector3(a[0], a[1], .885 * s), B = new THREE.Vector3(b[0], b[1], .89 * s), l = A.distanceTo(B), o = new THREE.Mesh(new THREE.CylinderGeometry(.019, .019, l, 16), m); o.position.copy(A).add(B).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), B.sub(A).normalize()); o.userData = { p: o.position.clone(), s }; g.push(o); }
+  return { list: g, m };
+}
+
+function plateTexture(kind) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = kind === 'cap' ? 512 : 256; const W = 512, H = c.height; x.textAlign = 'center'; x.textBaseline = 'middle';
+  if (kind === 'badge') { const e = (r, f) => { x.beginPath(); x.ellipse(W / 2, H / 2, W / 2 - r, H / 2 - r, 0, 0, 7); x.fillStyle = f; x.fill(); }; e(2, '#f4f7f9'); e(16, '#0B1B2B'); x.fillStyle = '#fff'; x.font = '900 142px Archivo, Arial, sans-serif'; x.fillText('GUS', W / 2, H / 2 + 8, 370); }
+  if (kind === 'plate') { x.fillStyle = '#0b1b2b'; x.beginPath(); x.roundRect(0, 58, W, 140, 20); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.roundRect(7, 65, W - 14, 126, 15); x.fill(); x.fillStyle = '#0b1b2b'; x.font = '800 112px Archivo, Arial, sans-serif'; x.fillText('SEI', W / 2, H / 2 + 6); }
+  if (kind === 'cap') { x.beginPath(); x.arc(256, 256, 254, 0, 7); x.fillStyle = '#0B1B2B'; x.fill(); x.fillStyle = '#fff'; x.font = '900 190px Archivo, Arial, sans-serif'; x.fillText('SEI', 256, 268, 400); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 // Streamlines over an obstacle: each line keeps its order, squeezed by the body and spilling into the wake.
@@ -371,7 +381,7 @@ function dims() {
 // The looks. Order matches the page: hero, then the five books.
 const LOOKS = {
   hero:     { bg: '#0B1B2B', cam: [-4.9, 1.55, 4.7], at: [0, .62, 0], fov: 34, u: {} },
-  biw:      { bg: '#0B1B2B', cam: [-4.9, 2.7, 5.3], at: [0, .72, 0], fov: 36, u: { uMetal: 1, uExplode: .62 }, weld: 1 },
+  biw:      { bg: '#0B1B2B', cam: [-4.7, 3.0, 5.6], at: [0, .74, 0], fov: 38, u: { uMetal: 1, uExplode: .62 }, weld: 1 },
   plastics: { bg: '#16344B', cam: [-5.2, 1.9, 4.3], at: [0, .66, 0], fov: 38, u: { uPlastic: 1, uExplode: .4 } },
   design:   { bg: '#EDEFF0', cam: [.2, .6, 11.6], at: [.2, .52, 0], fov: 30, u: { uDraw: 1, uCut: .3 }, dim: 1 },
   fea:      { bg: '#0B1B2B', cam: [4.3, 2.4, 6.1], at: [0, .62, 0], fov: 33, u: { uFea: 1, uTwist: .6 } },
@@ -399,7 +409,16 @@ export function mountStage(canvas, opts = {}) {
   }
   const wheels = [];
   for (const x of WHEELS) for (const s of [1, -1]) { const w = wheel(), h = new THREE.Group(); h.add(w); h.rotation.x = s > 0 ? Math.PI / 2 : -Math.PI / 2; h.position.set(x, R, .79 * s); h.userData = { s, w }; car.add(h); wheels.push(h); }
-  const ch = chassis(); car.add(ch);
+  const biw = buildBIW({ surf, NEXP, WHEELS, R }); car.add(biw.root);
+  const bm = beams(); bm.list.forEach(o => car.add(o));
+  // badges: GUS on nose and tail, SEI on the plate and wheel centres
+  const decal = (kind, w, h) => new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: plateTexture(kind), transparent: true, roughness: .35, metalness: .1, polygonOffset: true, polygonOffsetFactor: -4 }));
+  const badges = [];
+  const put = (kind, w, h, p, ry, rz, off) => { const m = decal(kind, w, h), g = new THREE.Group(); m.rotation.set(rz, 0, 0); g.rotation.y = ry; g.add(m); g.position.set(...p); g.userData = { p: new THREE.Vector3(...p), off: new THREE.Vector3(...off), m: m.material }; g.renderOrder = 4; m.renderOrder = 4; car.add(g); badges.push(g); };
+  put('badge', .30, .15, [-2.192, .585, 0], -Math.PI / 2, -.27, [-.62, -.02, 0]); put('plate', .40, .2, [-2.242, .415, 0], -Math.PI / 2, -.27, [-.62, -.02, 0]); put('badge', .24, .12, [2.178, .735, 0], Math.PI / 2, -.21, [.95, .3, 0]);
+  const capM = new THREE.MeshStandardMaterial({ map: plateTexture('cap'), transparent: true, roughness: .4 });
+  for (const h of wheels) { const c = new THREE.Mesh(new THREE.CircleGeometry(.043, 32), capM); c.rotation.x = -Math.PI / 2; c.position.y = .1062; h.userData.w.add(c); }
+  document.fonts && document.fonts.load('900 40px Archivo').then(() => { const set = (m, k) => { m.map.dispose(); m.map = plateTexture(k); m.needsUpdate = true; }; ['badge', 'plate', 'badge'].forEach((k, i) => set(badges[i].userData.m, k)); set(capM, 'cap'); if (!running) draw(.016); }).catch(() => {});
   const under = new THREE.Mesh(new THREE.BoxGeometry(3.7, .34, 1.36), new THREE.MeshBasicMaterial({ color: '#05080b', transparent: true })); under.position.set(0, .42, 0); car.add(under);
   const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.0, .3, 1.3), under.material); cabin.position.set(.35, .74, 0); car.add(cabin);
   const flow = flowLines(small ? 190 : 380); scene.add(flow);
@@ -412,6 +431,7 @@ export function mountStage(canvas, opts = {}) {
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(6, 2.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })); shadow.rotation.x = -Math.PI / 2; shadow.position.y = .002; scene.add(shadow);
 
   const look = ORDER.map(k => { const l = LOOKS[k], u = {}; KEYS.forEach(n => u[n] = l.u[n] ?? (n === 'uCut' ? -3 : 0)); return { ...l, bgc: new THREE.Color(l.bg), camv: new THREE.Vector3(...l.cam), atv: new THREE.Vector3(...l.at), u, weld: l.weld || 0, dim: l.dim || 0, flow: l.flow || 0 }; });
+  let layer = 0; const show = [1, 1];
   const user = { biw: null, plastics: null, design: null, fea: null, cfd: .5 };  // slider positions 0…1
   let pos = 0, target = 0, yaw = 0, pitch = 0, tyaw = 0, tpitch = 0, W = 0, H = 0, running = false, last = 0, time = 0, spin = 0, intro = still ? 1 : 0;
   const bg = new THREE.Color(), cv = new THREE.Vector3(), av = new THREE.Vector3(), tmp = new THREE.Vector3(), cur = {}; scene.background = bg;
@@ -445,18 +465,21 @@ export function mountStage(canvas, opts = {}) {
     const sph = new THREE.Spherical().setFromVector3(tmp); sph.theta += yaw + (still ? 0 : Math.sin(time * .22) * .07 * (1 - dm)); sph.phi = clamp(sph.phi + pitch, .35, 1.53); tmp.setFromSpherical(sph); cam.position.copy(av).add(tmp); cam.lookAt(av); cam.updateProjectionMatrix();
 
     U.uTime.value = time; const solid = 1 - Math.max(cur.uDraw, cur.uPlastic * .0);
-    const v = user.cfd ?? .5; spin += dt * (a === 0 && b === 0 ? .6 : 1) * (fl > .01 ? (2 + v * 16) * fl : .5 * (1 - fl));
-    for (const h of wheels) { h.userData.w.rotation.y = -spin * h.userData.s; const o = U.uExplode.value * .75; h.position.z = (.79 + o) * h.userData.s; h.visible = !(cur.uDraw > .6 && h.userData.s < 0); h.userData.w.children.forEach(m => { m.material.opacity = 1 - cur.uPlastic * .88 - cur.uDraw * .86; }); }
-    const cm = ch.userData.m; cm.opacity = Math.max(cur.uMetal, cur.uPlastic * .16) * clamp(U.uExplode.value * 6, 0, 1); ch.visible = cm.opacity > .02;
-    const um = under.material; um.opacity = clamp(1 - U.uExplode.value * 5, 0, 1) * (1 - cur.uDraw) * (1 - cur.uPlastic); under.visible = cabin.visible = um.opacity > .02;
+    const v = user.cfd ?? .5; spin += dt * (fl > .01 ? (2 + v * 4.5) * fl : 1.2 * (1 - fl)) /* slow enough that ten spokes never strobe backwards */;
+    for (const h of wheels) { h.userData.w.rotation.y = spin * h.userData.s; const o = U.uExplode.value * .75; h.position.z = (.79 + o) * h.userData.s; h.visible = !(cur.uDraw > .6 && h.userData.s < 0) && cur.uMetal < .98; h.userData.w.children.forEach(m => { m.material.opacity = (1 - cur.uPlastic * .88 - cur.uDraw * .86) * (1 - cur.uMetal); }); }
+const ex = U.uExplode.value, showS = layer === 1 ? 0 : 1, showK = layer === 2 ? 0 : 1; show[0] += (showK - show[0]) * Math.min(1, dt * 9); show[1] += (showS - show[1]) * Math.min(1, dt * 9); U_SHOW[0].value = show[0]; U_SHOW[1].value = show[1];
+    const so = Math.max(cur.uMetal * mix(1, show[1], cur.uMetal), cur.uPlastic * .16); biw.update(ex * cur.uMetal, so * (cur.uMetal > .5 || ex > .1 ? 1 : 0));
+    bm.m.opacity = so; for (const o of bm.list) { o.visible = so > .05; o.position.copy(o.userData.p); o.position.z += ex * .62 * o.userData.s; }
+    const bo = (1 - cur.uMetal) * (1 - cur.uFea) * (1 - cur.uDraw); for (const g of badges) { g.position.copy(g.userData.off).multiplyScalar(ex).add(g.userData.p); g.userData.m.opacity = bo; g.visible = bo > .02; }
+    const um = under.material; um.opacity = clamp(1 - U.uExplode.value * 5, 0, 1) * (1 - cur.uDraw) * (1 - cur.uPlastic) * (1 - smooth(.3, .6, cur.uMetal)); under.visible = cabin.visible = um.opacity > .02;
     for (const m of mats) { const kd = m.userData.kind; m.visible = !(kd === 4 && cur.uMetal + cur.uPlastic < .02) && !(kd > 0 && kd < 4 && cur.uMetal > .985); m.material.depthWrite = !((kd === 0 || kd === 4) && cur.uPlastic > .5); if (kd === 2) { m.material.opacity = mix(1, .62, Math.max(clamp(U.uExplode.value * 2, 0, 1), 0)); } }
     flow.material.uniforms.uT.value += dt * (.18 + v * .95); flow.material.uniforms.uA.value = fl; flow.material.uniforms.uV.value = v; flow.visible = fl > .01;
     { const pr = renderer.getPixelRatio(); wide ? flow.material.uniforms.uFade.value.set(W * .40 * pr, W * .50 * pr, 1, 0) : flow.material.uniforms.uFade.value.set(H * .50 * pr, H * .58 * pr, 0, 0); }
-    weld.material.uniforms.uT.value = time; weld.material.uniforms.uA.value = wl * clamp(1.5 - U.uExplode.value, 0.25, 1); weld.material.uniforms.uS.value = renderer.getPixelRatio() * H / 900; weld.visible = wl > .02;
+    weld.material.uniforms.uT.value = time; weld.material.uniforms.uA.value = wl * (layer === 1 ? 0 : 1) * clamp(1.5 - U.uExplode.value, 0.25, 1); weld.material.uniforms.uS.value = renderer.getPixelRatio() * H / 900; weld.visible = wl > .02 && layer !== 1;
     dim.material.opacity = dm * dm * .8; dim.visible = dm > .02; shadow.material.opacity = (.9 - .55 * clamp(U.uExplode.value, 0, 1)) * (1 - dm) * (1 - .45 * fl);
     renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = mix(1.02, 1.0, fl);
     renderer.render(scene, cam);
-    opts.onFrame && opts.onFrame({ dim: dm, project: (x, y, z) => { tmp.set(x, y, z).project(cam); return [(tmp.x * .5 + .5) * W, (-tmp.y * .5 + .5) * H]; } });
+    opts.onFrame && opts.onFrame({ dim: dm, biw: cur.uMetal, explode: U.uExplode.value, layer, spread: smooth(.55, 1.1, U.uExplode.value), project: (x, y, z) => { tmp.set(x, y, z).project(cam); return [(tmp.x * .5 + .5) * W, (-tmp.y * .5 + .5) * H]; } });
   }
   function loop(t) { if (!running) return; const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; draw(dt); requestAnimationFrame(loop); }
 
@@ -468,6 +491,7 @@ export function mountStage(canvas, opts = {}) {
 
   return {
     scroll(v) { target = clamp(v, 0, ORDER.length - 1); if (!running) draw(.016); },
+    layer(n) { layer = n; if (!running) { show[0] = n === 2 ? 0 : 1; show[1] = n === 1 ? 0 : 1; draw(.016); } },
     set(name, v) { user[name] = v; if (!running) draw(.016); },
     start() { if (running) return; running = true; last = performance.now(); requestAnimationFrame(loop); },
     stop() { running = false; },
@@ -475,4 +499,12 @@ export function mountStage(canvas, opts = {}) {
     background: () => '#' + bg.getHexString(),
   };
 }
-window.GearStage = { mountStage, ORDER };
+// Callouts for the body-in-white view. at = point on the part, off = how it travels, late = moves with the structure groups.
+export const CALLOUTS = [
+  { t: 'Hood outer', skin: 1, at: [-1.35, .95, .1], off: [-.2, .78, 0], d: -1 }, { t: 'Roof outer', skin: 1, at: [.4, 1.43, 0], off: [.05, .74, 0], d: -1 },
+  { t: 'Fender', skin: 1, at: [-1.62, .72, .86], off: [-.18, .1, .8], d: 1 }, { t: 'Door outer', skin: 1, at: [-.15, .4, .91], off: [-.05, 0, 1.12], d: 1 }, { t: 'Body side outer', skin: 1, at: [1.72, .72, .85], off: [.3, .1, .8], d: 1 },
+  { t: 'Hood inner', at: [-1.5, .87, -.35], off: [-.12, .42, 0], d: -1 }, { t: 'Bumper beam', at: [-2.03, .44, .1], late: [-.42, 0, 0], d: 1 }, { t: 'Shock tower', at: [-1.33, .79, -.575], late: [-.42, 0, 0], d: -1, only: 1 },
+  { t: 'Front rail', at: [-1.45, .42, .47], late: [-.42, 0, 0], d: 1, only: 1 }, { t: 'B-pillar', at: [.31, 1.12, .7], late: [0, .02, .3], d: -1, only: 1 }, { t: 'Roof bow', at: [.7, 1.38, 0], late: [0, .26, 0], d: -1, only: 1 },
+  { t: 'Door inner', at: [.02, .36, .86], off: [-.03, 0, .62], d: 1, only: 1 }, { t: 'Sill', at: [-.52, .31, .87], late: [0, .02, .3], d: 1, only: 1 },
+];
+window.GearStage = { CALLOUTS, mountStage, ORDER };
